@@ -7,16 +7,21 @@ before/after screenshots and numbers.
 
   python3 handover.py --root site-refine --out site-refine/handover/report.html --pdf --accent "#0F766E"
 
-Sections: In short (recommendation, key numbers, what we need from you); 1 What we found;
-2 What we propose (each proposal: on desktop, on phones and iPads, on every screen, not done);
-3 What stays protected; 4 How it checked itself; 5 Decisions for you; Files.
+Sections: In short (recommendation, what it looks like, key numbers, what we need from you);
+1 What we found; 2 The design (how it looks today, the direction, colours and type, the
+pictures, the lead page at a glance: today and each proposal as rows of screens);
+3 What we propose (each proposal: on desktop, on phones and iPads, on every screen; every
+change people can see shown as Today and After pictures of that part of the page; the rest
+in a short table; not done); 4 What stays protected; 5 How it checked itself;
+6 Decisions for you; Files.
 
 Reads (under --root): scope.json, handover/summary.json, baseline/*, review/findings.json
-(or findings.md), proposals/*/changes.json (or CHANGES.md), proposals/*/check/*,
-images/ai-log.json, check/audit.json, check/audit-review.md. Missing pieces are shown as
-missing, never filled in.
+(or findings.md), review/design.json, proposals/*/changes.json (or CHANGES.md),
+proposals/*/check/* (including sections.json from sections.py), images/ai-log.json,
+check/audit.json, check/audit-review.md. Missing pieces are shown as missing, never filled in.
 """
 import argparse
+import base64
 import datetime
 import glob
 import html
@@ -75,11 +80,94 @@ figure{margin:0} figcaption{font-weight:600;font-size:13px;margin-bottom:4px}
 figure img{width:100%;height:auto;border:1px solid #ddd;border-radius:6px} .missing{border:1px dashed #ccc;padding:30px;text-align:center;color:#999}
 blockquote{margin:8px 0;padding:6px 12px;border-left:3px solid #ccc;color:#333} cite{display:block;color:#777;font-size:12.5px;font-style:normal}
 .thumb{width:110px;height:auto;border-radius:4px} a{color:var(--accent)}
-@media (max-width:700px){main{padding:16px} .pair,.pair.w390{grid-template-columns:1fr 1fr} table{font-size:12.5px}}
+.change{margin:12px 0 20px;padding:10px 12px 12px;border:1px solid #e3e3e8;border-radius:8px}
+.crop{overflow:hidden;border-radius:6px} .crop img{display:block;width:100%}
+.chead{margin:0 0 8px;font-size:14.5px} .why{margin:8px 0 0;font-size:13.5px;color:#333} .meta{color:#777}
+.change .pair.w390{grid-template-columns:repeat(2,minmax(0,200px))} .change .pair.w820{grid-template-columns:repeat(2,minmax(0,280px))}
+.twocol{display:grid;grid-template-columns:1fr 1fr;gap:14px} .twocol .callout{margin:6px 0}
+.direction{font-size:16px} .direction li{margin:3px 0}
+.swatches{display:flex;flex-wrap:wrap;gap:14px;margin:6px 0 12px} .sw{display:flex;gap:8px;align-items:center;font-size:13px;line-height:1.3}
+.sw span{width:36px;height:36px;border-radius:6px;border:1px solid #ccc;display:inline-block;flex:none}
+.glance{margin:4px 0 16px} .glabel{margin:0 0 4px} .tiles{display:flex;flex-wrap:wrap;gap:4px;align-items:flex-start}
+.tiles img{border:1px solid #ddd;border-radius:3px;height:auto} .tiles.w1440 img{width:160px} .tiles.w390 img{width:66px}
+.more{align-self:center;color:#777;font-size:12.5px;padding:0 6px}
+.kind{font-size:12px;padding:1px 7px;border-radius:9px;background:#eee;white-space:nowrap} .kind.real{background:#e3f4e8;color:#1a5c2e}
+.kind.ai{background:#fff1d6;color:#7a4b00} .kind.needed{background:#fde2e1;color:#8a1c1c}
+@media (max-width:700px){main{padding:16px} .pair,.pair.w390,.twocol{grid-template-columns:1fr 1fr} table{font-size:12.5px}}
 @page{size:A4;margin:14mm 12mm}
 @media print{body{font-size:11.5px} main{padding:0;max-width:none} h2{break-before:page;border-top:none;margin-top:0}
- h2.first{break-before:auto} h3,h4,.aim,.status{break-after:avoid} tr,figure,blockquote,.pair{break-inside:avoid} a{color:inherit;text-decoration:none}}
+ h2.first{break-before:auto} h3,h4,.aim,.status,.chead,.glabel{break-after:avoid} tr,figure,blockquote,.pair,.callout,.sw,.change{break-inside:avoid}
+ .tiles img{break-inside:avoid} .tiles.w1440 img{width:168px} .tiles.w390 img{width:62px} .change .pair.w390{grid-template-columns:repeat(2,145px)} .change .pair.w820{grid-template-columns:repeat(2,210px)} .change .pair.w390 figcaption,.change .pair.w820 figcaption{font-size:10.5px;white-space:nowrap} .change{padding:8px 10px 8px;margin:8px 0 12px} a{color:inherit;text-decoration:none}}
 """
+MAX_CARDS = 12          # change cards with pictures per screen size per proposal; the rest go in a table
+KIND = {"real": ("Your own photo", "real"), "supplier": ("Maker's photo", "real"),
+        "ai-enhanced": ("AI-edited: needs your OK", "ai"), "needed": ("Still needed", "needed")}
+HEX = re.compile(r"^#[0-9A-Fa-f]{3,8}$")
+
+
+def jpeg_data(path, width_px, quality=72):
+    """Picture -> JPEG data URI with macOS sips (PDFs keep JPEGs as they are, so the PDF stays small);
+    falls back to report.py's WebP."""
+    if shutil.which("sips") and path.lower().endswith((".png", ".jpg", ".jpeg")):
+        tmp = tempfile.NamedTemporaryFile(suffix=".jpg", delete=False).name
+        r = subprocess.run(["sips", "-s", "format", "jpeg", "-s", "formatOptions", str(quality), "--resampleWidth",
+                            str(width_px), path, "--out", tmp], capture_output=True)
+        try:
+            if r.returncode == 0 and os.path.getsize(tmp) > 0:
+                return "data:image/jpeg;base64," + base64.b64encode(open(tmp, "rb").read()).decode()
+        finally:
+            os.unlink(tmp)  # our own temp file
+    return img_data(path, width_px)
+
+
+def png_size(path):
+    """Width and height of a PNG from its header (no image library needed)."""
+    with open(path, "rb") as f:
+        head = f.read(24)
+    if head[:8] != b"\x89PNG\r\n\x1a\n":
+        return None
+    return int.from_bytes(head[16:20], "big"), int.from_bytes(head[20:24], "big")
+
+
+def screen_tiles(full_png, view_h, tile_px, max_tiles):
+    """Cut a whole-page screenshot (1 px per CSS px) into screen-sized tiles, as small WebP data URIs.
+    Uses <name>-full-2.png for pages longer than the first capture. Returns (uris, screens_left_out)."""
+    parts = [p for p in (full_png, full_png.replace("-full.png", "-full-2.png")) if os.path.exists(p)]
+    if not parts or not shutil.which("cwebp"):
+        return [], 0
+    tmpdir = tempfile.mkdtemp(prefix="sr-tiles-")
+    uris, left = [], 0
+    try:
+        for n, part in enumerate(parts):
+            size = png_size(part)
+            if not size:
+                continue
+            w, h = size
+            # shrink once, then cut tiles from the small copy (fast)
+            small_w = tile_px * 2
+            small = os.path.join(tmpdir, "small-%d.webp" % n)
+            subprocess.run(["cwebp", "-quiet", "-q", "70", "-resize", str(small_w), "0", part, "-o", small], check=False)
+            if not os.path.exists(small):
+                continue
+            f = small_w / float(w)
+            y = 0   # each part starts a new screen; a short tile at the join is fine
+            while y < h:
+                if len(uris) >= max_tiles:
+                    left += 1
+                    y += view_h
+                    continue
+                ch = min(view_h, h - y)
+                if ch < view_h * 0.15:
+                    break
+                out = os.path.join(tmpdir, "t%d.webp" % len(uris))
+                subprocess.run(["cwebp", "-quiet", "-q", "60", "-crop", "0", str(int(y * f)), str(small_w),
+                                str(max(1, int(ch * f))), small, "-o", out], check=False)
+                if os.path.exists(out):
+                    uris.append("data:image/webp;base64," + base64.b64encode(open(out, "rb").read()).decode())
+                y += view_h
+    finally:
+        shutil.rmtree(tmpdir, ignore_errors=True)  # our own temp folder
+    return uris, left
 e = html.escape
 
 
@@ -239,7 +327,7 @@ def main():
     def shot(path, width):
         key = (path, width)
         if key not in cache:
-            cache[key] = img_data(path, width) if os.path.exists(path) else None
+            cache[key] = jpeg_data(path, width) if os.path.exists(path) else None
         return cache[key]
 
     def page_facts(dirpath, name, w):
@@ -256,6 +344,63 @@ def main():
 
     def check_dir(P):
         return os.path.join(R, "proposals", P, "check")
+
+    design = opt(R, "review", "design.json")
+    secs = {P: opt(check_dir(P), "sections.json") for P in props}
+
+    def impact_rank(ch):
+        return min([IMPACT_ORDER.get(findings.get(f, {}).get("impact"), 3) for f in ch.get("fixes", [])] or [3])
+
+    def fig(cap, uri, alt, note=None, crop=None):
+        if uri and crop:  # show the top part only: the box is 1 wide by `crop` tall
+            return ("<figure><figcaption>%s</figcaption><div class='crop' style='aspect-ratio:1/%.2f'>"
+                    "<img src='%s' alt='%s'></div></figure>" % (e(cap), crop, uri, e(alt)))
+        if uri:
+            return "<figure><figcaption>%s</figcaption><img src='%s' alt='%s'></figure>" % (e(cap), uri, e(alt))
+        return "<figure><figcaption>%s</figcaption><div class='missing'>%s</div></figure>" % (e(cap), e(note or "no picture"))
+
+    def change_pairs(P, ch):
+        """Today and After pictures of the part of the page this change touches (from sections.py), or ''."""
+        s = ((secs.get(P) or {}).get("changes") or {}).get(ch.get("id"))
+        if not s:
+            return ""
+        out = []
+        # a new part: Today shows what sits in that spot now
+        here = " here" if s.get("before_section") and s.get("before_section") != s.get("section") else ""
+        tall = {"1440": 1.5, "820": 2.0, "390": 2.2}  # height/width shown at most, so one card fits a printed page
+
+        def crop_for(path, w):
+            size = png_size(path) if path and os.path.exists(path) else None
+            return tall[w] if size and size[1] / max(size[0], 1) > tall[w] else None
+        for w, word, px in (("1440", "desktop", 760), ("820", "iPad", 520), ("390", "phone", 380)):
+            slot = (s.get("widths") or {}).get(w)
+            if not slot or not slot.get("after"):
+                continue
+            b = shot(os.path.join(R, slot["before"]), px) if slot.get("before") else None
+            a_ = shot(os.path.join(R, slot["after"]), px)
+            if not a_:
+                continue
+            note = {"new: not on the page today": "New: not on the page today"}.get(slot.get("before_note"), slot.get("before_note"))
+            bc = crop_for(os.path.join(R, slot["before"]), w) if slot.get("before") else None
+            ac = crop_for(os.path.join(R, slot["after"]), w)
+            out.append("<div class='pair w%s'>%s%s</div>" % (
+                w, fig("Today%s, %s%s" % (here, word, " (top part)" if bc or slot.get("before_cut") else ""), b, "Today at %spx" % w, note, bc),
+                fig("%s, %s%s" % (label[P], word, " (top part)" if ac or slot.get("after_cut") else ""), a_,
+                    "%s at %spx" % (label[P], w), None, ac)))
+        return "".join(out)
+
+    def change_card(P, ch, pics=None):
+        pics = pics if pics is not None else change_pairs(P, ch)
+        if not pics:
+            return ""
+        fx = ", ".join("<a href='#%s'>%s</a>" % (e(f), e(f)) for f in ch.get("fixes", []))
+        page = ((secs.get(P) or {}).get("changes") or {}).get(ch.get("id"), {}).get("page", "")
+        pages = ch["pages"] if isinstance(ch.get("pages"), list) else [p for p in str(ch.get("pages", "") or "").split(", ") if p]
+        where = ", ".join(p for p in pages if p != (page or "/"))
+        return ("<div class='change'><p class='chead'><b>%s</b> %s</p>%s<p class='why'><b>Why:</b> %s "
+                "<span class='meta'>· fixes %s · pictured on %s%s</span></p></div>" % (
+                    e(ch.get("id", "")), e(ch.get("what", "")), pics, e(ch.get("why", "")), fx or "-", e(page or "/"),
+                    " (also %s)" % e(shorten(where, 120)) if where else ""))
 
     # ---------- In short: key numbers ----------
     before_lh = os.path.join(B, "lighthouse-local")
@@ -317,7 +462,7 @@ def main():
         rounds_end = "Problems were fixed and the round repeated until everything passed."
     else:
         rounds_end = ("Problems were fixed and the round repeated, up to four times. Not every check passed in the end: "
-                      "what still fails, and why, is shown below and in section 5.")
+                      "what still fails, and why, is shown below and in section 6.")
     rec = summary.get("recommend")
     rec_label = label.get(rec, "Neither proposal" if rec == "neither" else None)
     ai_log = opt(R, "images", "ai-log.json") or []
@@ -329,11 +474,11 @@ def main():
         needs.append("Choose %s or neither. Nothing changes on the live site until you say." %
                      (", ".join(names[:-1]) + ", " + names[-1] if len(names) > 1 else names[0]))
     if ai_log:
-        needs.append("Approve or reject %d AI-edited image%s (section 5)." % (len(ai_log), "" if len(ai_log) == 1 else "s"))
+        needs.append("Approve or reject %d AI-edited image%s (section 6)." % (len(ai_log), "" if len(ai_log) == 1 else "s"))
     if suggested:
-        needs.append("Decide on %d suggested change%s to protected items (section 5)." % (len(suggested), "" if len(suggested) == 1 else "s"))
+        needs.append("Decide on %d suggested change%s to protected items (section 6)." % (len(suggested), "" if len(suggested) == 1 else "s"))
     if not_checked:
-        needs.append("Note %d thing%s that could not be checked (section 5)." % (len(not_checked), "" if len(not_checked) == 1 else "s"))
+        needs.append("Note %d thing%s that could not be checked (section 6)." % (len(not_checked), "" if len(not_checked) == 1 else "s"))
 
     # ---------- 1. What we found ----------
     pj = opt(B, "pages.json") or {}
@@ -420,12 +565,21 @@ def main():
             e(PG.title()), w, b["screens"], a_["screens"], fmt_int(b["words_shown"]), fmt_int(a_["words_shown"]),
             ", %s more in “read more” sections" % fmt_int(a_["words_folded"]) if a_.get("words_folded") else ""))
 
-    def change_table(chs):
+    def change_table(chs, P=None):
         rows_ = []
+        skipped = ((secs.get(P) or {}).get("skipped") or {}) if P else {}
         for c in chs:
             fx = ", ".join("<a href='#%s'>%s</a>" % (e(f), e(f)) for f in c.get("fixes", []))
             where = ", ".join(c["pages"]) if isinstance(c.get("pages"), list) else str(c.get("pages", ""))
-            rows_.append(["<b>%s</b>" % e(c.get("id", "")), e(c.get("what", "")), e(c.get("why", "")), fx or "-",
+            what = e(c.get("what", ""))
+            if P and secs.get(P):
+                if c.get("same_as"):
+                    what += " <small class='muted'>(same as %s, pictured there)</small>" % e(c["same_as"])
+                elif c.get("visible") is False:
+                    what += " <small class='muted'>(behind the scenes: nothing to picture)</small>"
+                elif c.get("id") in skipped or not change_pairs(P, c):
+                    what += " <small class='warn'>(no picture taken)</small>"
+            rows_.append(["<b>%s</b>" % e(c.get("id", "")), what, e(c.get("why", "")), fx or "-",
                           e(where or "all pages")])
         return table(["", "What we changed", "Why", "Fixes", "Where"], rows_, "changes")
 
@@ -449,11 +603,29 @@ def main():
                      os.path.join(check_dir(P), "screens", "%s-390-fold.png" % PG), 390, 300, label[P]), body))
             continue
         parts = [head, "<p class='idea'>%s</p>" % e(c.get("idea", ""))]
+        if c.get("built_on"):
+            parts.append("<div class='callout'><p><b>Built on %s.</b> %s</p></div>" % (
+                e(c.get("built_on_label") or c["built_on"]), e(c.get("kept", ""))))
         for dev in ("desktop", "mobile", "both"):
             chs = [x for x in c.get("changes", []) if x.get("device") == dev]
             if not chs and dev == "both":
                 continue
             parts.append("<div class='device'><h4>%s</h4><p class='aim'>%s</p>" % (DEVICE_TITLE[dev], DEVICE_AIM[dev]))
+            if secs.get(P):
+                # every change people can see: Today and After pictures of that part of the page
+                cards, rest = [], []
+                for x in sorted(chs, key=impact_rank):
+                    card = change_card(P, x) if len(cards) < MAX_CARDS and not x.get("same_as") else ""
+                    (cards if card else rest).append(card or x)
+                if dev in ("desktop", "mobile"):
+                    parts.append(facts_line(P, 1440 if dev == "desktop" else 390))
+                parts.extend(cards)
+                if rest:
+                    parts.append(("<h4>Also changed</h4>" if cards else "") + change_table(rest, P))
+                elif not cards:
+                    parts.append("<p class='muted'>No changes listed for this screen size.</p>")
+                parts.append("</div>")
+                continue
             if dev == "desktop":
                 parts.append(pair(os.path.join(B, "screens", "%s-1440-fold.png" % PG),
                                   os.path.join(check_dir(P), "screens", "%s-1440-fold.png" % PG), 1440, 620, label[P]))
@@ -471,6 +643,117 @@ def main():
                                           e(shorten(findings.get(n.get("finding"), {}).get("found", ""), 220))), e(n.get("why", ""))]
                                          for n in nd]))
         proposal_html.append("<section class='proposal'>%s</section>" % "".join(parts))
+
+    # ---------- In short: what it looks like ----------
+    look = []
+    for item in (design or {}).get("showcase", [])[:2]:
+        P, cid = item.get("proposal"), item.get("change")
+        ch = next((x for x in (changes.get(P) or {}).get("changes", []) if x.get("id") == cid), None)
+        card = change_card(P, ch) if ch else ""
+        if card:
+            look.append(card)
+    if not look and props:
+        P0 = rec if rec in props else props[0]
+        chs = sorted((changes.get(P0) or {}).get("changes", []), key=impact_rank)
+        for dev in ("desktop", "mobile"):
+            for x in chs:
+                if x.get("device") in (dev, "both") and not x.get("same_as"):
+                    card = change_card(P0, x)
+                    if card and card not in look:
+                        look.append(card)
+                        break
+    look_html = ("<h4>What it looks like</h4><p class='muted'><small>Today on the left, the proposal on the right. "
+                 "Every change people can see is pictured like this in section 3.</small></p>" + "".join(look)) if look else ""
+
+    # ---------- 2. The design ----------
+    def thumb(f):
+        if not f:
+            return None
+        cands = [f] if os.path.isabs(f) else [os.path.join(R, f)] + [os.path.join(R, "proposals", P, f) for P in props] + \
+            ([os.path.join(scope["project"], f)] if scope.get("project") else [])
+        for p in cands:
+            if os.path.exists(p) and p.lower().endswith((".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff")):
+                return shot(p, 240)
+        return None
+
+    def glance_row(cap, dirpath, w, view_h, tile_px, max_tiles):
+        uris, left = screen_tiles(os.path.join(dirpath, "screens", "%s-%s-full.png" % (PG, w)), view_h, tile_px, max_tiles)
+        pf = page_facts(dirpath, PG, w)
+        n = " · %.1f screens to scroll, %s words on show" % (pf["screens"], fmt_int(pf["words_shown"])) if pf else ""
+        if not uris:
+            return "<div class='glance'><p class='glabel'><b>%s</b>%s</p><p class='missing'>no whole-page screenshot</p></div>" % (e(cap), e(n))
+        more = "<span class='more'>+%d more</span>" % left if left else ""
+        return "<div class='glance'><p class='glabel'><b>%s</b>%s</p><div class='tiles w%s'>%s%s</div></div>" % (
+            e(cap), e(n), w, "".join("<img src='%s' alt=''>" % u for u in uris), more)
+
+    glance = []
+    for w, word, view_h, tile_px, max_tiles in (("1440", "On desktop computers", 900, 168, 16), ("390", "On phones", 844, 66, 30)):
+        glance.append("<h4>%s</h4>" % word + glance_row("Today", B, w, view_h, tile_px, max_tiles) +
+                      "".join(glance_row(label[P], check_dir(P), w, view_h, tile_px, max_tiles) for P in props))
+    glance_html = ("<h3>The %s page at a glance</h3><p>Each small picture is one screen, in the order a visitor scrolls: "
+                   "left to right, then the next row. Fewer pictures means less to scroll; you can see where the photos "
+                   "and the text sit. The words are too small to read here: the pictures in section 3 show each part up close.</p>"
+                   % e(PG if PG != "home" else "home")) + "".join(glance)
+
+    ideas = opt(R, "review", "ideas.json") or []
+    ideas_html = ""
+    if ideas:
+        built = {}
+        for P in props:
+            for x in (opt(R, "proposals", P, "changes.json") or {}).get("changes", []):
+                v = x.get("idea")
+                # one id, a list, or a comma string ("CO6, CO8")
+                for i in (v if isinstance(v, list) else str(v or "").split(",")):
+                    if str(i).strip():
+                        built.setdefault(str(i).strip(), []).append(x.get("id", ""))
+        rows = []
+        for x in sorted(ideas, key=lambda x: (not x.get("picked"), str(x.get("desk", "")))):
+            b = built.get(str(x.get("id")))
+            status = ("<span class='kind real'>Built: %s</span>" % e(", ".join(b)) if b else
+                      "<span class='kind ai'>Picked</span>" if x.get("picked") else "<small class='muted'>Not now</small>")
+            rows.append(["<b>%s</b>" % e(x.get("id", "")),
+                         e(x.get("idea", "")) + "<br><small class='muted'>%s · %s%s</small>" % (
+                             e(x.get("desk", "")), e(x.get("page", "")),
+                             " · needs %s" % e(x["needs"]) if x.get("needs") and x.get("needs") != "nothing new" else ""),
+                         status, e(x.get("why", ""))])
+        n_pick = sum(1 for x in ideas if x.get("picked"))
+        ideas_html = ("<h3>Ideas the team came up with</h3><p>%d ideas from %d experts; %d picked. "
+                      "Picked ideas come first, with the change that built each one.</p>" % (
+                          len(ideas), len({str(x.get('desk', '')) for x in ideas}), n_pick) +
+                      table(["", "Idea", "Status", "Why"], rows))
+
+    if design:
+        d = design
+        swatch = "".join("<div class='sw'><span style='background:%s'></span><div><b>%s</b><br><small>%s · %s</small></div></div>" % (
+            c.get("hex") if HEX.match(str(c.get("hex", ""))) else "#fff", e(c.get("name", "")), e(c.get("hex", "")), e(c.get("use", "")))
+            for c in d.get("colours", []))
+        pic_rows = []
+        for x in d.get("pictures", []):
+            kname, kcls = KIND.get(x.get("kind"), (x.get("kind") or "", ""))
+            th = thumb(x.get("file"))
+            pic_rows.append(["<img class='thumb' src='%s' alt=''>" % th if th else "<small class='muted'>%s</small>" % e(
+                                 os.path.basename(x.get("file") or "") or "no photo yet"),
+                             "<b>%s</b><br><small>%s</small>" % (e(x.get("page", "")), e(x.get("where", ""))),
+                             e(x.get("source", "")) + ("<br><small>%s</small>" % e(x["note"]) if x.get("note") else ""),
+                             "<span class='kind %s'>%s</span>" % (kcls, e(kname)),
+                             e(", ".join(label.get(p, p) for p in x.get("proposals", [])) or "-")])
+        design_html = (
+            "<h3>How it looks today</h3><p>%s</p>" % e(d.get("today", "")) +
+            "<h3>The direction</h3><div class='callout direction'><ul>%s</ul></div>" % "".join(
+                "<li>%s</li>" % e(t) for t in d.get("direction", [])) +
+            "<div class='twocol'><div class='callout'><h4>On desktop computers</h4><p>%s</p></div>"
+            "<div class='callout'><h4>On phones and iPads</h4><p>%s</p></div></div>" % (e(d.get("desktop", "")), e(d.get("mobile", ""))) +
+            ("<h4>Colours</h4><div class='swatches'>%s</div>" % swatch if swatch else "") +
+            ("<h4>Type</h4><p>%s</p>" % e(d["fonts"]) if d.get("fonts") else "") +
+            ("<h4>Photo style</h4><p>%s</p>" % e(d["photo_style"]) if d.get("photo_style") else "") +
+            ("<h4>Signature element</h4><div class='callout'><p>%s</p></div>" % e(d["signature"]) if d.get("signature") else "") +
+            ideas_html +
+            "<h3>Pictures</h3><p>Where each picture goes, where it comes from, and which need your OK.</p>" +
+            (table(["", "Where", "Source", "Status", "In"], pic_rows) or "<p class='muted'>No new pictures.</p>") +
+            glance_html)
+    else:
+        design_html = ("<p class='missing'>No design direction was written (review/design.json is missing), so this "
+                       "section only shows the pages at a glance.</p>" + glance_html)
 
     # ---------- 3. Protected ----------
     pp = prot.get("pages", {})
@@ -549,8 +832,9 @@ def main():
 
 <h2 class="first">In short</h2>
 <div class="callout"><p>{headline}</p>{recommend}</div>
-<h4>The main numbers</h4>{key_numbers}<p class="muted"><small>{speed_note} Phone means a 390px-wide iPhone screen; desktop is 1440px.</small></p>
 <h4>What we need from you</h4>{needs}
+{look}
+<h4>The main numbers</h4>{key_numbers}<p class="muted"><small>{speed_note} Phone means a 390px-wide iPhone screen; desktop is 1440px.</small></p>
 
 <h2>1. What we found</h2>
 <h3>The site today</h3>
@@ -566,21 +850,24 @@ def main():
 <p>Our expert review looked at desktop and phones separately, because people use them differently. Each finding says why it matters to a visitor.</p>
 {finding_tables}
 
-<h2>2. What we propose</h2>
-<p>Two versions, each with its own desktop and phone changes. Same pages, same web addresses, same words that rank; only the design, layout and presentation change. Every change says which finding it fixes.</p>
+<h2>2. The design</h2>
+{design}
+
+<h2>3. What we propose</h2>
+<p>Two versions, each with its own desktop and phone changes. Same pages, same web addresses, same words that rank; only the design, layout and presentation change. Each change people can see is shown as a picture of that part of the page today and after, with the reason and the finding it fixes.</p>
 {proposals}
 
-<h2>3. What stays protected</h2>
+<h2>4. What stays protected</h2>
 <p>These things help the site rank in Google and get quoted by AI tools, so neither proposal changes them: web addresses, page titles and descriptions, main headings, structured data, image descriptions, internal links, and {n_locked} passages kept word for word across {n_prot} pages. On phones some longer text is folded into “read more” sections, but it stays on the page for Google.</p>
 {prot_table}
 
-<h2>4. How it checked itself</h2>
+<h2>5. How it checked itself</h2>
 <p>Each proposal went through repeated check rounds. In every round it measured every page in scope again (speed, screenshots at phone, iPad and desktop sizes, protected text, phone tap and text sizes), and a fresh reviewer who had not seen our reasoning judged the screenshots. {rounds_end}</p>
 {rounds}
 <h4>Final results, gate by gate</h4>{gate_table}
 <h4>Final audit</h4>{audit}
 
-<h2>5. Decisions for you</h2>
+<h2>6. Decisions for you</h2>
 <h4>AI-edited images waiting for your approval</h4>{ai_images}
 <h4>Suggested changes to protected items</h4><p class="muted">Not made. Each needs your yes.</p>{sug}
 <h4>Decisions made during the run</h4>{decisions}
@@ -594,7 +881,7 @@ def main():
         started="run started %s" % e(started) if started else datetime.date.today().strftime("%-d %B %Y"),
         headline=e(summary.get("headline", "")) or "<span class='muted'>No summary written yet (handover/summary.json).</span>",
         recommend=("<p><b>We recommend %s.</b> %s</p>" % (e(rec_label), e(summary.get("recommend_why", "")))) if rec_label else "",
-        key_numbers=key_numbers, speed_note=e(speed_note), needs=para_list(needs),
+        key_numbers=key_numbers, speed_note=e(speed_note), needs=para_list(needs), look=look_html, design=design_html,
         n_pages=len(pages), ok200=ok200,
         site_table=table(["Page", "Phone speed", "Desktop speed", "Phone: main content in", "Phone: screens", "Phone: small buttons / text"], site_rows),
         ranking_source=(lambda t: e(t[:1].upper() + t[1:]))(prot.get("ranking_source", "Rankings: not recorded.")

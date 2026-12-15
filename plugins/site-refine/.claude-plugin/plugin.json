@@ -1,7 +1,7 @@
 {
   "name": "site-refine",
   "displayName": "Site refine",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Refine the design, layout, images and wording of a website that is already live, without a rebuild, while protecting the pages that rank. Builds two proposals on your own computer and a plain-English report. Never deploys.",
   "author": {
     "name": "EveryHost",

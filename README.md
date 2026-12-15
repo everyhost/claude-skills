@@ -72,13 +72,15 @@ You give it a domain and answer a few setup questions once. Answering them appro
 - **Stage 1, snapshot:** reads the site (up to 30 pages) and records titles, headings, structured data, links, alt text and text, then takes screenshots of the pages in scope at phone (390), iPad (820) and desktop (1440) widths and measures their Lighthouse speed scores.
 - **Stage 2, rankings and AI citations:** works out which pages rank and which passages AI tools quote, then checks ChatGPT, Perplexity, Google and Gemini in your own browser.
 - **Stage 3, lock and back up:** locks everything that ranks or is quoted, and backs up the live site, your project files and, if you give it access, the server copy.
-- **Stage 4, expert review:** reviews desktop and phones separately.
-- **Stage 5, two proposals:** builds "Polish" and "Lift" on your own computer, each with a desktop plan and a phone plan.
-- **Stage 6, self-checks:** at least two rounds per proposal, each against seven gates and with a fresh reviewer.
+- **Stage 4, expert review and design direction:** reviews desktop and phones separately, collects ideas for what would make the site look made by people rather than a template, then settles on a design direction and a picture plan before anything is built.
+- **Stage 5, two proposals:** builds "Polish" and "Lift" on your own computer, each with a desktop plan and a phone plan. Lift follows the design direction in full, with the same sections, headings and words as today.
+- **Stage 6, self-checks:** at least two rounds per proposal, each against seven gates and with a fresh reviewer, plus a Today and After picture of each part of the page a change touches.
 - **Stage 7, final audit:** checks that the run is complete and consistent.
-- **Stage 8, hand-over:** a plain-English report (HTML and PDF) of what it found, what it proposes and why, plus a side-by-side comparison page.
+- **Stage 8, hand-over:** a plain-English report (HTML and PDF), led by pictures: what it found, the design direction, every change people can see as Today and After pictures with the reason for it, plus a side-by-side comparison page.
 
 It never deploys and never changes the live site. Putting a proposal live is your decision and your job.
+
+When a run is finished you can ask for more on top of a proposal, for example "keep those changes and go further". It then builds a third proposal on that one instead of starting again.
 
 The skill aims to keep PageSpeed (Lighthouse) scores near 100. Those numbers are targets, not promises: scores vary from run to run and depend on your site, hosting and network.
 
@@ -99,7 +101,7 @@ The plugin adds one [hook](https://code.claude.com/docs/en/hooks-guide.md), a sm
 - Claude Code. Built and tested in the Claude desktop app on macOS. Some steps use desktop app features where they are there (the browser pane, sending files to you, push notifications), and the AI-citation check uses [Claude in Chrome](https://code.claude.com/docs/en/chrome.md).
 - Python 3, Node 22 or later, Google Chrome, git, rsync and shasum. Chrome is looked for in its macOS location; elsewhere, set `CHROME_PATH`.
 - The Lighthouse command-line tool (`npm install -g lighthouse`). The skill offers to install it at the start. Without it, proposals on your computer can't be measured for speed.
-- Optional: wget (to copy the live site for the backup), SSH access to your server (to back up the server copy), and cwebp, avifenc or ffmpeg (for image formats).
+- Optional: wget (to copy the live site for the backup), SSH access to your server (to back up the server copy), cwebp (smaller pictures in the report, and the whole-page strips in its design section), and avifenc or ffmpeg (for image formats).
 - Optional: a Google Gemini API key in `GEMINI_API_KEY`, for AI edits of the site's own photos. Each edit costs money, and a run makes no more than the number you agree at the start.
 
 ## What it sends where

@@ -2,7 +2,9 @@
 """gates.py - the pass/fail checks a proposal must clear before the user sees it.
 
 Reads the files the other scripts wrote for one proposal and decides PASS or FAIL
-on seven gates. Exits 1 if any gate fails. Default answer is NEEDS WORK: a gate with
+on its gates. Page weight: code and other files may grow by 10% at most; extra pictures may
+take the page to 160% of today's weight, as long as every speed check still passes and the
+new pictures further down are loading=lazy. Exits 1 if any gate fails. Default answer is NEEDS WORK: a gate with
 no evidence is a fail, not a pass.
 
   python3 gates.py --root site-refine --proposal a-polish
@@ -31,13 +33,31 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TARGET = {"mobile": {"performance": 95, "accessibility": 95, "best-practices": 95, "seo": 95},
           "desktop": {"performance": 100, "accessibility": 100, "best-practices": 100, "seo": 100}}
 NOISE = 2          # Lighthouse varies run to run; allow this many points
-WEIGHT_LIMIT = 1.10
+WEIGHT_LIMIT = 1.10       # code, fonts and other files: at most 10% heavier than today
+PICTURE_LIMIT = 1.60      # whole page with extra pictures: at most 60% heavier, and only if speed holds
 HERO_KB = 150
 
 
 def load(p):
     with open(p) as f:
         return json.load(f)
+
+
+def byte_split(summary_path):
+    """(all bytes, picture bytes) from the full Lighthouse report next to a summary, or None."""
+    full = summary_path.replace(".summary.json", ".json")
+    if not os.path.exists(full):
+        return None
+    try:
+        lhr = load(full)
+    except ValueError:
+        return None
+    items = ((lhr.get("audits", {}).get("network-requests") or {}).get("details") or {}).get("items", [])
+    if not items:
+        return None
+    total = sum(i.get("transferSize") or 0 for i in items)
+    pics = sum(i.get("transferSize") or 0 for i in items if i.get("resourceType") == "Image")
+    return total, pics
 
 
 def gate_locked(root, prop):
@@ -85,11 +105,28 @@ def gate_speed(root, prop):
             if s["tbt_ms"] and s["tbt_ms"] >= 200 and (not b or s["tbt_ms"] > (b["tbt_ms"] or 0)):
                 status = "FAIL"; lines.append("%s: blocking time %d ms (limit 200, stands in for INP)" % (name, s["tbt_ms"]))
             if b and b.get("total_bytes") and s.get("total_bytes"):
+                # Extra pictures are allowed (more photos is often the point) as long as the speed
+                # checks above still pass; extra code is not. Pictures further down must be lazy
+                # (gate 3), so they do not slow the first screen.
                 ratio = s["total_bytes"] / b["total_bytes"]
-                if ratio > WEIGHT_LIMIT:
+                sb, bb = byte_split(c), byte_split(bpath)
+                if sb and bb and bb[0] - bb[1] > 0:
+                    code_ratio = (sb[0] - sb[1]) / float(bb[0] - bb[1])
+                    if code_ratio > WEIGHT_LIMIT:
+                        status = "FAIL"
+                        lines.append("%s: code, fonts and other files %d KB, %d%% of today's (limit 110%%)"
+                                     % (name, (sb[0] - sb[1]) / 1024, code_ratio * 100))
+                    if ratio > PICTURE_LIMIT:
+                        status = "FAIL"
+                        lines.append("%s: page weight %d KB is %d%% of today's (limit 160%% with extra pictures; "
+                                     "lighter pictures, or the user's OK)" % (name, s["total_bytes"] / 1024, ratio * 100))
+                    elif ratio > WEIGHT_LIMIT and code_ratio <= WEIGHT_LIMIT:
+                        lines.append("%s: page weight %d%% of today's, the extra in pictures (%d KB of pictures, "
+                                     "was %d KB): allowed while speed holds" % (name, ratio * 100, sb[1] / 1024, bb[1] / 1024))
+                elif ratio > WEIGHT_LIMIT:
                     status = "FAIL"
-                    lines.append("%s: page weight %d KB is %d%% of baseline (limit 110%%; needs the user's OK)"
-                                 % (name, s["total_bytes"] / 1024, ratio * 100))
+                    lines.append("%s: page weight %d KB is %d%% of baseline (limit 110%% without a full Lighthouse "
+                                 "report to split pictures from code; needs the user's OK)" % (name, s["total_bytes"] / 1024, ratio * 100))
         if not b:
             lines.append("%s: no baseline to compare with" % name)
     return status, "%d Lighthouse results checked against baseline and targets" % len(cand), lines
@@ -97,9 +134,18 @@ def gate_speed(root, prop):
 
 def gate_images(root, prop):
     pages = load(os.path.join(root, "proposals", prop, "check", "pages.json"))["pages"]
+    bp = os.path.join(root, "baseline", "pages.json")
+    before = load(bp).get("pages", {}) if os.path.exists(bp) else {}
     status, lines = "PASS", []
     for path, rec in pages.items():
         imgs = [i for i in rec.get("images", []) if i.get("src") and not i["src"].startswith("data:")]
+        known = {i.get("file") for i in before.get(path, {}).get("images", [])}
+        if before.get(path):
+            # new pictures further down the page must not slow the first screen
+            eager = [i["file"] for n, i in enumerate(imgs) if n > 0 and i.get("file") not in known
+                     and (i.get("fetchpriority") or "").lower() != "high" and (i.get("loading") or "").lower() != "lazy"]
+            if eager:
+                status = "FAIL"; lines.append("%s: new pictures without loading=lazy: %s" % (path, ", ".join(eager[:5])))
         no_size = [i["file"] for i in imgs if not (i.get("width") and i.get("height"))]
         if no_size:
             status = "FAIL"; lines.append("%s: no width/height on %s" % (path, ", ".join(no_size[:5])))

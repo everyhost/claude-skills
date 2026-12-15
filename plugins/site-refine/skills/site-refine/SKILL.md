@@ -1,6 +1,6 @@
 ---
 name: site-refine
-description: Refine the design, layout, images and wording of a website that is already live and ranking, without a full rebuild, while locking its SEO and AI-cited content and keeping PageSpeed near 100. Use when the user types /site-refine (or /site-refine:site-refine when installed as a plugin), or asks to "tidy up", "refine", "make it look more human", "freshen up", "upgrade the template" or "improve the mobile/desktop layout" of an existing site. Asks for the domain and a few setup questions once, then runs fully on its own - snapshot, rankings and AI-citation check, backup, expert review, two proposals with separate desktop and phone changes, repeated self-checks and a final audit - and finishes with a plain-English report of what it found, what it proposes and why. Never deploys.
+description: Refine the design, layout, images and wording of a website that is already live and ranking, without a full rebuild, while locking its SEO and AI-cited content and keeping PageSpeed near 100. Use when the user types /site-refine (or /site-refine:site-refine when installed as a plugin), or asks to "tidy up", "refine", "make it look more human", "freshen up", "upgrade the template" or "improve the mobile/desktop layout" of an existing site. Asks for the domain and a few setup questions once, then runs fully on its own - snapshot, rankings and AI-citation check, backup, expert review and a design direction, two proposals with separate desktop and phone changes, repeated self-checks and a final audit - and finishes with a plain-English, picture-led report: what it found, the design direction, before-and-after pictures of every change and why. Never deploys.
 argument-hint: "[domain]"
 ---
 
@@ -78,13 +78,14 @@ Google Chrome). They only read live sites; they never change them. Set
 | `snapshot.py` | Crawls pages slowly (1 a second) and records titles, metas, canonicals, robots, hreflang, headings, schema, links, images, alt text, text blocks and keywords |
 | `citability.py` | Predicts which passages AI tools are likely to quote; writes the AI-check list |
 | `protect.py` | `build` the locked list; `check` a proposal against it; `locked-text` for one page |
-| `screens.mjs` | Screenshots at 390, 820 and 1440 wide; locked text visible; phone audit; page length and words on show |
+| `screens.mjs` | Screenshots at 390, 820 and 1440 wide; locked text visible; phone audit; page length and words on show; pictures of single sections |
+| `sections.py` | Today and After pictures of the part of the page each change touches (from changes.json) |
 | `lighthouse.py` | Lighthouse mobile and desktop, median of 3 runs |
 | `selfcheck.py` | Runs all the measurements above on every page in scope, in one command |
 | `backup.sh` | Backs up the public site, the code and the server copy, with a checksum manifest |
 | `gates.py` | The seven pass/fail gates for a proposal; `--round N` records each self-check round |
 | `audit.py` | Final check that the whole run is complete, consistent and split by desktop and phone |
-| `handover.py` | The plain-English report (HTML and A4 PDF): found, proposed, why |
+| `handover.py` | The plain-English report (HTML and A4 PDF): found, the design, every change in pictures, why |
 | `report.py` | Side-by-side screenshots: Before, A and B at every width |
 | `serve.py` | Serves a static folder locally with clean URLs, for previews |
 | `gemini_image.py` | Edits one of the site's own photos with a Gemini image model and logs it for approval |
@@ -209,12 +210,88 @@ the same problem at every width. `impact` is high, medium, low, or `keep` for wh
 good. Rank by impact. Keep the owner's own structure: their section order, offers, headings
 and voice. Make it work better on top of that.
 
+### The ideas round: what would people who know this business add?
+
+Findings make a site tidy; they don't make it look made by people. So, before the design
+direction, seven of the review's experts each write **ideas**: things a careful designer, writer
+or photographer for this business would add, not only problems to fix. Run three fresh
+subagents in parallel so the ideas aren't all yours: (a) art direction and photo, (b) strategy,
+content and conversion, (c) UX and responsive. Give each the brief, the brand skill's name (or
+the site's own branding) and the Before screenshots (or the earlier proposal's, in a follow-on
+run). Ask for at least: strategy 2, content 4, UX 3, art direction 5, responsive 3, photo 4,
+conversion 3. The ideas that make a site look made by people are usually about:
+- **people**: a real face and name, a short signed note (real photos only, never stock or
+  made-up faces);
+- **specifics**: real numbers, dates, places, model names, prices and limits, not vague claims;
+- **the business's own world**: its own photos, documents, drawings and tools, with captions
+  that say what, where and when;
+- **layout with rhythm**: varied section shapes, photo-led sections, a pull quote or a big
+  number where it earns its place;
+- **a signature element**: one visual idea taken from the business itself (a route line, a
+  measuring rule, a stamp), repeated with care across the site;
+- **craft details**: balanced headline wrapping, tabular figures, proper quote marks,
+  consistent captions;
+- **an honest voice**: trade-offs and limits said plainly, answers in the owner's own words;
+- **proof a visitor can check**: named partners with permission, certificates, a date, a
+  place, a phone number with a name next to it.
+
+Merge their ideas into `$R/review/ideas.json` (at least 25):
+```json
+[{"id": "I1", "desk": "art direction", "device": "both", "page": "/", "section": "heading:How it works",
+  "idea": "Draw the four steps as one route with stops along it, instead of four boxes.",
+  "signal": "signature", "effort": "medium", "risk": "low", "needs": "nothing new",
+  "picked": true, "why": "Ties the process to what the business actually does; reused on the services page."}]
+```
+`desk` is the expert who had the idea and `signal` which of the eight kinds above it is.
+`needs` is "nothing new", "new words (approval)", "a photo to shoot" or "the owner's
+numbers". Then pick, as the art director: **one signature element** and the 10-15 strongest
+ideas that fit, cost little speed and leave locked text alone, at least half of them visible
+on a page's first two screens. Every idea keeps `picked` and a one-line `why`, picked or not:
+the report lists them all. Never invent numbers, quotes, customers or results. An idea that
+needs them, or a photo that doesn't exist, is not built: it goes to the report as a decision
+for the user.
+
+### Commit to a design direction before building
+
+The findings say what is wrong; this says what it should look like. Think as the art director
+(commit to a direction first) and the photo editor, with the brand skill (or the site's own
+branding) for colours, fonts and where the business's pictures are. Look at the Before screenshots, not just
+the numbers. Write `$R/review/design.json`; both proposals follow it and the report opens with it:
+```json
+{"today": "How the site looks today in 2-4 plain sentences: what works, what feels like a template.",
+ "direction": ["Show the work: a real photo in every second section.",
+               "Mix the layouts: photo bands, photo beside text, fewer card grids.",
+               "Calm and precise: dark, lots of space, the brand colour only for actions."],
+ "desktop": "What desktop pages will feel like.", "mobile": "What phone and iPad pages will feel like.",
+ "colours": [{"name": "Brand teal", "hex": "#14B8A6", "use": "buttons and links"}],
+ "fonts": "Headings and body, from the brand skill.", "photo_style": "Real work on real sites, natural light.",
+ "signature": "The route line: the process steps drawn as one route with stops along it (idea I1).",
+ "pictures": [{"page": "/", "where": "About section", "file": "public/images/workshop.jpg", "source": "the maker's press kit",
+               "kind": "supplier", "proposals": ["a-polish", "b-lift"], "note": ""}],
+ "showcase": [{"proposal": "b-lift", "change": "B10"}]}
+```
+`direction` is the art director's three lines. `signature` is the one signature element from the ideas
+round, in a sentence. `pictures` is the picture plan: every photo added or moved,
+where it goes and where it comes from. `kind` is `real` (the business's own photo), `supplier`
+(a maker's or partner's photo the business may use), `ai-enhanced` (needs the user's OK, within the
+image budget) or `needed` (no suitable photo exists yet: say what to shoot). `file` is a path
+in the project, the run folder or absolute. Real photos come first: look in the folders the
+brand skill lists (or the site's own images) before deciding a picture is needed. `showcase` (optional) picks the one or two
+changes that show the idea best; they lead the report. Use `[]` for an empty picture list.
+
 ## Stage 5: Two proposals, each with a desktop plan and a phone plan
 
 - **A: Polish.** Same structure and sections. Fix what the review found, tidy spacing and type,
-  better images, clearer calls to action. Low risk.
-- **B: Lift.** Bolder, still within the brand and the owner's structure: a stronger hero with a
-  real photo, mixed section layouts, pull quotes, richer desktop detail.
+  better images, clearer calls to action. Low risk, but people must be able to see it: each key
+  page gets at least one change a visitor would notice, not only fixes behind the scenes.
+- **B: Lift.** Follows design.json in full and looks clearly different in the pictures: real
+  photos in most sections, mixed layouts (photo bands, photo beside text, picture cards instead
+  of grids of text cards), pull quotes, a stronger hero; on phones, full-width photos and
+  shorter pages. Same section order, headings, offers and words as today (LOCKED), so the
+  rankings are safe; what changes is how each section is laid out and pictured. Extra photos
+  are fine: the speed budget limits code, not pictures, as long as the speed checks pass.
+  B builds the signature element and the picked ideas; each change built from an idea names it
+  (`"idea": "I3"`). A may take the low-risk ones.
 
 Each proposal has **separate desktop changes and phone changes**, aimed as in Stage 4. Desktop
 changes apply from 1024px up; phone and iPad changes below that. It is still one page with two
@@ -241,13 +318,23 @@ as the readable version:
 ```json
 {"name": "A: Polish", "idea": "Same sections and words; a calmer desktop and shorter phone pages.",
  "changes": [
-  {"id": "A1", "device": "mobile", "pages": ["/"], "what": "Prices moved up to the second screen on phones; the long service detail folds into read more.",
+  {"id": "A1", "device": "mobile", "pages": ["/"], "section": "#pricing", "what": "Prices moved up to the second screen on phones; the long service detail folds into read more.",
    "why": "Phone visitors see the price before they give up scrolling.", "fixes": ["F1"], "risk": "low"},
-  {"id": "A2", "device": "desktop", "pages": ["/"], "what": "...", "why": "...", "fixes": ["F2"], "risk": "low"}],
+  {"id": "A2", "device": "desktop", "pages": ["/"], "section": "#about", "what": "...", "why": "...", "fixes": ["F2"], "risk": "low"},
+  {"id": "A3", "device": "both", "pages": ["/", "/services"], "visible": false, "what": "Unused stylesheet rules removed.", "why": "...", "fixes": ["F9"]}],
  "not_done": [{"finding": "F7", "why": "It would change the H1, which is locked. Listed as a suggestion."}]}
 ```
 Every change names the finding it fixes. Every high-impact finding is either fixed or in
 `not_done` with the reason. Each proposal has at least one desktop and one phone change.
+
+**Every change people can see gets a picture**, so give it a `section`: the part of the page it
+changes, best as `"heading:Words from its heading"` (the section around that heading: headings
+are locked, so the same words find it on today's page too), or a CSS selector such as `#about`.
+sections.py photographs that part today and after. Also:
+`before_section` when today's selector differs (for a new part, the part it sits next to, or
+`null` if there is nothing to compare); `shot_page` when the change is on many pages (which one
+to picture); `"visible": false` for changes nobody can see (stylesheet, image sizes, alt text,
+loading order); `"same_as": "A1"` in B for a change identical to one in A.
 
 ### Design rules (human, not "AI tiles")
 - No endless grids of equal cards. Mix the layouts: full-width image sections, split image and
@@ -278,8 +365,28 @@ Every change names the finding it fixes. Every high-impact finding is either fix
   (using `avifenc`, `cwebp` or `ffmpeg`, whichever is installed). Always set width and height. Keep the original
   filename as the `<img src>` fallback so ranking images keep their names.
 - The hero (LCP) image gets `fetchpriority="high"` and is not lazy-loaded. Everything below the
-  fold gets `loading="lazy"` and `decoding="async"`.
+  fold gets `loading="lazy"` and `decoding="async"` (gate 3 fails a new picture that isn't lazy).
+  That is what lets B add photos without slowing the first screen.
 - Keep existing filenames and alt text. New images get descriptive filenames and alt text.
+
+## Follow-on run: build on an earlier proposal
+
+When the user asks for more on top of a finished run ("keep the changes, go further"), don't start
+again. Make a new run folder `$R2` (a fresh folder; never write into a business's own folder
+from another business's thread), and:
+1. Link the earlier run's `baseline/`, `backup/` and unchanged build read-only; copy scope.json
+   (set `"proposals"` to the new one), `review/` and the brief. Check the live site still
+   matches the baseline (locked text and page list); if it changed, take a new snapshot.
+2. Copy the proposal to build on (usually B) to `$R2/proposals/c-<word>/` without its `dist`,
+   `check`, `.git` and `.env*` files, with `node_modules` cloned (`cp -Rc`) or linked. After a
+   clone, delete any link inside it that points back at the original (`find node_modules -maxdepth 3
+   -type l` and look for absolute targets): one earlier run had `node_modules/node_modules` pointing at
+   itself, the build then loaded React twice and every prerendered page came out blank.
+3. Run the ideas round on that proposal's screenshots, write design.json again (same colours and
+   brand, the new signature and picked ideas), then build C. Its changes.json has
+   `"built_on": "b-lift"`, a `"kept"` line summing up what it keeps, and only the new changes.
+4. Stage 6 to 8 as usual: Today is still the live site's unchanged build, so every picture shows
+   today against the new proposal. The report says what C keeps from the earlier proposal.
 
 ## Stage 6: Self-check rounds (at least two per proposal)
 
@@ -291,11 +398,20 @@ Each proposal goes through **at least two and at most four** full check rounds. 
    (python3 $S/selfcheck.py --root $R --proposal P --base http://localhost:PORT [--lighthouse-runs 1] \
        > $R/jobs/P-rN.log 2>&1; echo $? > $R/jobs/P-rN.done)
    ```
+   Then take the Today and After pictures of every change (fast; today's site is the unchanged
+   copy on port 4173):
+   ```bash
+   python3 $S/sections.py --root $R --proposal P --before http://localhost:4173 --after http://localhost:PORT --block-external
+   ```
+   A PROBLEM line means a change has no picture: fix its `section` selector (or mark it
+   `"visible": false` if nobody can see it) and re-take just that one with `--only A7`.
 2. **Fresh-eyes review**: start a new subagent every round (never reuse one). It sees only the
-   brief, the brand skill name, the Before and proposal screenshots and changes.json, not your
-   reasoning. Tell it to be a strict reviewer: start from NEEDS WORK and pass only what the
-   screenshots prove. It judges desktop and phone separately and
-   writes `$R/proposals/P/check/review-rN.md`, ending in `VERDICT: PASS` or `VERDICT: NEEDS WORK`.
+   brief, design.json, the brand skill name, the Before and proposal screenshots, the Today and
+   After pictures in `check/sections/` and changes.json, not your reasoning. It judges each
+   picture pair (is After clearly better, and does it follow the direction?) as well as the
+   pages. Tell it to be a strict reviewer: start from NEEDS WORK, pass only what the pictures
+   prove, and name three things on the page a template wouldn't produce. It judges desktop and
+   phone separately and writes `$R/proposals/P/check/review-rN.md`, ending in `VERDICT: PASS` or `VERDICT: NEEDS WORK`.
 3. `python3 $S/gates.py --root $R --proposal P --round N`. This records the round in
    `check/rounds.json`.
 4. Fix everything the gates and the reviewer found, rebuild, then start the next round.
@@ -324,7 +440,9 @@ Rules:
 2. `python3 $S/audit.py --root $R` checks the run is complete and consistent: evidence from
    every stage, every page measured, the backup verified, findings and changes split by desktop
    and phone and linked, every high-impact finding handled, at least two rounds per proposal
-   with 3 Lighthouse runs in the last, and AI images within budget.
+   with 3 Lighthouse runs in the last, AI images within budget, the ideas round and a signature
+   element, design.json written, and Today
+   and After pictures for every change people can see.
 3. Build the report (Stage 8, step 1). Then start a fresh subagent as the **report checker**: give
    it the report's text and the `$R` folder, and ask it to check every claim and number in the
    report against the files, list anything wrong, missing or unsupported, and end with
@@ -340,16 +458,23 @@ Rules:
    python3 $S/report.py --root $R --page home --out $R/handover/compare.html
    ```
    `report.html` and `report.pdf` are the main document, in this order: **In short** (the
-   recommendation, the main numbers before and after, what we need from the user); **1 What we
-   found** (the site today, what it's found for, AI answers, findings split into desktop, phones
-   and iPads, and every screen size); **2 What we propose** (each proposal's desktop changes and
-   phone changes with before and after screenshots, the reason for each and the finding it
-   fixes, and what was not done and why); **3 What stays protected**; **4 How it checked
-   itself** (every round, every gate, the audit); **5 Decisions for you** (AI images, suggested
-   locked changes, decisions made, what couldn't be checked). Use the brand colour and logo
-   from the brand skill. `compare.html` has the full side-by-side screenshots.
+   recommendation, what we need from the user, one or two Today and After pictures that show the
+   idea, the main numbers); **1 What we found** (the site today, what it's found for, AI answers,
+   findings split into desktop, phones and iPads, and every screen size); **2 The design** (how
+   it looks today, the direction, colours, type, photo style, the picture plan with thumbnails,
+   the signature element, every idea the team came up with (picked or not, and why), and the lead
+   page at a glance: today and each proposal as rows of small screens); **3 What we
+   propose** (each proposal's desktop and phone changes: every change people can see as Today and
+   After pictures of that part of the page, with the reason and the finding it fixes; the rest in
+   a short table; what was not done and why); **4 What stays protected**; **5 How it checked
+   itself** (every round, every gate, the audit); **6 Decisions for you** (AI images, suggested
+   locked changes, decisions made, what couldn't be checked). Use the brand colour and logo from
+   the brand skill. `compare.html` has the full side-by-side screenshots. In summary.json, refer
+   to these section numbers.
 2. Open report.html in the browser pane and read it through as the user would: plain English,
-   nothing missing, numbers matching the evidence. Fix and rebuild if not.
+   nothing missing, numbers matching the evidence, and every picture pair showing the part of
+   the page its words describe (if not, fix the selector and re-take it with `sections.py --only`).
+   Fix and rebuild if not.
 3. Send report.pdf and compare.html with SendUserFile, and a push notification if available.
 4. Lift the guard: `python3 $S/runguard.py finish --dir $R` (it refuses if the report isn't
    built). Only then write the closing message.
@@ -361,6 +486,15 @@ Rules:
 
 ## Lessons from earlier runs
 
+- **Tidy isn't human.** A report that pictured every change still showed nothing that set the
+  site apart as made by people: the review only fixed problems. Hence the ideas round, the
+  signature element, the reviewer's "name three things a template wouldn't produce", and
+  follow-on runs.
+- **A report without pictures of the changes doesn't show the design.** An early report showed
+  only the top of the home page, which hadn't changed, so Before and After looked the same,
+  and every real change was a line in a table. The expert review was used only to find
+  problems, never to set a direction, and the old 110% page-weight limit stopped B adding
+  photos. Hence design.json, sections.py, the picture-led report and the split weight rule.
 - **Waiting by ending the turn doesn't work.** Even with "Still running on
   its own, nothing needed from you", the user sees a stopped session and types "carry on" again and
   again. Hence the run guard and waitfor.py: the turn never ends before the hand-over.
@@ -399,8 +533,10 @@ The check then counts it as approved instead of failing.
 - LCP under 2.5s on mobile, CLS under 0.1. INP under 200ms: lab runs can't measure INP, so
   Total Blocking Time under 200ms stands in for it. Use Search Console field data when there is any.
 - Subset fonts, use `font-display: swap`, and preload only the main font.
-- Hero image under about 150KB. Total page weight no more than 10% above baseline unless the user
-  agrees.
+- Hero image under about 150KB. Code, fonts and other files no more than 10% above baseline.
+  Extra pictures may take the whole page up to 160% of today's weight, but only while every
+  speed check above still passes and the new pictures further down are lazy-loaded. Beyond
+  that, the user must agree.
 
 ## Ground rules
 

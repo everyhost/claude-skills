@@ -2,7 +2,8 @@
 """audit.py - the final check that a site-refine run is complete before the user sees it.
 
 Checks that every stage left its evidence, every page in scope was measured, findings and
-changes are split by desktop and phone and linked to each other, each proposal went through
+changes are split by desktop and phone and linked to each other, the design direction was
+written, every change people can see has Today and After pictures, each proposal went through
 at least two self-check rounds with a full Lighthouse run at the end, the backup verified,
 and AI images stayed inside the budget. A missing file is a FAIL, not a pass.
 
@@ -116,10 +117,52 @@ def main():
             n = sum(1 for f in fl if f.get("device") == dev and f.get("impact") != "keep")
             A.need(n > 0, "Findings", "%d %s-only findings" % (n, word), "no %s-only findings: review %s on its own" % (word, word))
 
+    # Stage 4: the design direction, decided before anything is built
+    dp = os.path.join(R, "review", "design.json")
+    if A.need(os.path.exists(dp), "Design", "review/design.json written",
+              "review/design.json is missing: write the design direction (see SKILL.md) before building"):
+        d = load(dp)
+        miss = [k for k in ("today", "direction", "desktop", "mobile") if not d.get(k)]
+        A.need(not miss, "Design", "design direction covers today, the direction, desktop and phones",
+               "design.json has nothing for: %s" % ", ".join(miss))
+        A.need(isinstance(d.get("pictures"), list), "Design", "picture plan lists %d pictures" % len(d.get("pictures") or []),
+               "design.json has no pictures list (use [] if no picture is added or changed)")
+
+    # the ideas round (see SKILL.md)
+    ip = os.path.join(R, "review", "ideas.json")
+    ideas = []
+    if A.need(os.path.exists(ip), "Ideas", "review/ideas.json written (the ideas round)",
+              "review/ideas.json is missing: run the ideas round (see SKILL.md) before building"):
+        ideas = load(ip) or []
+        desks = {str(x.get("desk", "")).split(" ")[0] for x in ideas}
+        A.need(len(ideas) >= 25, "Ideas", "%d ideas from %d experts" % (len(ideas), len(desks)),
+               "only %d ideas (at least 25, from the seven experts in the ideas round)" % len(ideas),
+               level="FAIL" if len(ideas) < 15 else "WARN")
+        unexplained = [x.get("id", "?") for x in ideas if "picked" not in x or not x.get("why")]
+        A.need(not unexplained, "Ideas", "every idea is marked picked or not, with a reason",
+               "ideas with no picked/why: %s" % ", ".join(map(str, unexplained[:12])))
+        picked = [x for x in ideas if x.get("picked")]
+        A.need(8 <= len(picked) <= 20, "Ideas", "%d ideas picked" % len(picked),
+               "%d ideas picked (aim for 10-15)" % len(picked), level="WARN")
+    if os.path.exists(dp):
+        A.need(bool((load(dp) or {}).get("signature")), "Design", "a signature element is chosen",
+               "design.json has no signature element (see the ideas round in SKILL.md)")
+
     # Stage 5 and 6: each proposal
     props = proposals(R, scope)
-    A.need(len(props) >= 2, "Proposals", "%d proposals: %s" % (len(props), ", ".join(props)),
+    follow_on = bool(props) and all((load(os.path.join(R, "proposals", P, "changes.json")) or {}).get("built_on")
+                                    for P in props if os.path.exists(os.path.join(R, "proposals", P, "changes.json")))
+    A.need(len(props) >= (1 if follow_on else 2), "Proposals", "%d proposal%s: %s%s" % (
+               len(props), "" if len(props) == 1 else "s", ", ".join(props), " (a follow-on run)" if follow_on else ""),
            "expected two proposals (A and B), found %d" % len(props))
+    built_ideas = set()
+
+    def idea_ids(x):
+        # "idea" is one id ("I3"), a list (["CO6", "CO8"]) or a comma string ("CO6, CO8").
+        v = x.get("idea")
+        if not v:
+            return []
+        return [str(i).strip() for i in (v if isinstance(v, list) else str(v).split(",")) if str(i).strip()]
     budget = scope.get("image_budget") or 0
     for P in props:
         D = os.path.join(R, "proposals", P)
@@ -127,6 +170,8 @@ def main():
         if A.need(os.path.exists(cj), P, "changes.json written", "changes.json is missing"):
             c = load(cj)
             ch = c.get("changes", [])
+            for x in ch + c.get("not_done", []):
+                built_ideas.update(idea_ids(x))
             bad = [x.get("id", "?") for x in ch if x.get("device") not in DEVICES or not x.get("what") or not x.get("why")]
             A.need(not bad, P, "%d changes, each with device, what and why" % len(ch),
                    "changes missing device/what/why: %s" % ", ".join(map(str, bad)))
@@ -142,6 +187,30 @@ def main():
                 open_high = [k for k, f in findings.items() if f.get("impact") == "high" and k not in fixed]
                 A.need(not open_high, P, "every high-impact finding fixed or explained",
                        "high-impact findings neither fixed nor in not_done: %s" % ", ".join(open_high))
+            # every change people can see is pictured, Today and After (sections.py)
+            sp = os.path.join(D, "check", "sections.json")
+            if A.need(os.path.exists(sp), P, "sections.json written (Today and After pictures of each change)",
+                      "no sections.json: run sections.py for this proposal"):
+                sec = load(sp).get("changes", {})
+                need_w = {"desktop": ["1440"], "mobile": ["390"], "both": ["1440", "390"]}
+                shown = [x for x in ch if x.get("visible") is not False and not x.get("same_as")]
+                missing, no_today = [], []
+                for x in shown:
+                    rec = sec.get(x.get("id")) or {}
+                    for w in [str(v) for v in x.get("widths") or []] or need_w.get(x.get("device"), ["1440", "390"]):
+                        slot = (rec.get("widths") or {}).get(w) or {}
+                        if not slot.get("after"):
+                            missing.append("%s at %s" % (x.get("id"), w))
+                        elif not slot.get("before") and slot.get("before_note") != "new: not on the page today":
+                            no_today.append("%s at %s" % (x.get("id"), w))
+                A.need(not missing, P, "%d change%s people can see, each with an After picture" % (len(shown), "" if len(shown) == 1 else "s"),
+                       "no After picture for: %s (give the change a \"section\" selector and run sections.py, "
+                       "or mark it \"visible\": false if nobody can see it)" % ", ".join(missing))
+                A.need(not no_today, P, "every After picture has a Today picture beside it",
+                       "no Today picture for: %s (set before_section, or null if the part is new)" % ", ".join(no_today))
+                hidden = [x for x in ch if x.get("visible") is False]
+                if ch and len(hidden) * 2 > len(ch):
+                    A.add("WARN", P, "%d of %d changes are marked as nothing to see: check that is true" % (len(hidden), len(ch)))
         rp = os.path.join(D, "check", "rounds.json")
         rounds = load(rp) if os.path.exists(rp) else []
         A.need(len(rounds) >= 2, P, "%d self-check rounds" % len(rounds),
@@ -169,6 +238,12 @@ def main():
                    "last selfcheck: %d of %d pages, errors: %s" % (n, len(pages), "; ".join(s.get("errors", []))[:300]))
         else:
             A.add("FAIL", P, "no selfcheck.json: run selfcheck.py on this proposal")
+
+    if ideas:
+        unbuilt = [str(x.get("id")) for x in ideas if x.get("picked") and str(x.get("id")) not in built_ideas
+                   and (x.get("needs") in (None, "", "nothing new"))]
+        A.need(not unbuilt, "Ideas", "every picked idea that needs nothing new was built (changes name their idea)",
+               "picked ideas not built or explained in not_done: %s" % ", ".join(unbuilt[:12]), level="WARN")
 
     # AI images
     lp = os.path.join(R, "images", "ai-log.json")
