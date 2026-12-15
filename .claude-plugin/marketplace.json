@@ -1,0 +1,15 @@
+{
+  "name": "everyhost-skills",
+  "description": "Claude Code skills from EveryHost, managed Magento 2 hosting by UK engineers.",
+  "owner": {
+    "name": "EveryHost",
+    "url": "https://everyhost.co.uk"
+  },
+  "plugins": [
+    {
+      "name": "site-refine",
+      "source": "./plugins/site-refine",
+      "description": "Refine the design, layout, images and wording of a website that is already live, without a rebuild, while protecting the pages that rank. Never deploys."
+    }
+  ]
+}

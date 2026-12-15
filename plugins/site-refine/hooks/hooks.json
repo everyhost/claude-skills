@@ -1,0 +1,16 @@
+{
+  "description": "Run guard: keeps a site-refine run going until its report is ready. Does nothing in any session that has not started a site-refine run.",
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}\"/skills/site-refine/scripts/runguard.py hook",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  }
+}
