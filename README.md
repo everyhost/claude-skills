@@ -13,10 +13,11 @@ There is more about these skills at [everyhost.co.uk/claude-skills](https://ever
 | Skill | What it does |
 |---|---|
 | [site-refine](plugins/site-refine/skills/site-refine/SKILL.md) | Refines the design, layout, images and wording of a website that is already live, without a rebuild, while protecting the pages that rank. It never deploys. |
+| [store-doctor](plugins/store-doctor/skills/store-doctor/SKILL.md) | A read-only check-up of a Magento Open Source, Adobe Commerce or Mage-OS shop's code. The serious issues come first, marked red or amber, with evidence for each. It never changes anything. |
 
 ## Install
 
-You need [Claude Code](https://code.claude.com/docs). Pick one of these three ways.
+You need [Claude Code](https://code.claude.com/docs). Pick one of these three ways, and install either skill or both.
 
 ### 1. One command in your terminal
 
@@ -24,15 +25,17 @@ Needs Claude Code v2.1.292 or later. Check with `claude --version` and update wi
 
 ```bash
 claude plugin install site-refine --marketplace everyhost/claude-skills
+claude plugin install store-doctor --marketplace everyhost/claude-skills
 ```
 
-This adds the `everyhost-skills` marketplace and installs the plugin in one go.
+Each command adds the `everyhost-skills` marketplace, if it isn't there yet, and installs that plugin in one go.
 
 ### 2. From inside Claude Code
 
 ```text
 /plugin marketplace add everyhost/claude-skills
 /plugin install site-refine@everyhost-skills
+/plugin install store-doctor@everyhost-skills
 ```
 
 ### 3. Copy the skill by hand
@@ -40,9 +43,12 @@ This adds the `everyhost-skills` marketplace and installs the plugin in one go.
 ```bash
 git clone https://github.com/everyhost/claude-skills.git
 cp -r claude-skills/plugins/site-refine/skills/site-refine ~/.claude/skills/
+cp -r claude-skills/plugins/store-doctor/skills/store-doctor ~/.claude/skills/
 ```
 
-This copies the skill only, without the run guard hook that the plugin adds (see [The run guard](#the-run-guard)). To add the hook yourself, put this in the `hooks` section of `~/.claude/settings.json`:
+Store Doctor needs nothing else. Its three optional helpers are in `plugins/store-doctor/agents/`: copy them to `~/.claude/agents/` if you want them, but the skill works without them.
+
+For site-refine, this copies the skill only, without the run guard hook that the plugin adds (see [The run guard](#the-run-guard)). To add the hook yourself, put this in the `hooks` section of `~/.claude/settings.json`:
 
 ```json
 "Stop": [
@@ -63,6 +69,8 @@ This copies the skill only, without the run guard hook that the plugin adds (see
 Installed as a plugin, the command is `/site-refine:site-refine`: the plugin's name, a colon, then the skill's name. Plain `/site-refine` also works, as long as you have no other skill or command with that name. Copied by hand, it is `/site-refine`.
 
 You can also ask in plain words, for example "refine the design of example.com", and Claude should pick the skill up by itself.
+
+Store Doctor works the same way: `/store-doctor:store-doctor` as a plugin, `/store-doctor` copied by hand, or in plain words, for example "check the shop in ~/projects/myshop".
 
 ## What site-refine does
 
@@ -96,7 +104,7 @@ The plugin adds one [hook](https://code.claude.com/docs/en/hooks-guide.md), a sm
 - It keeps its records in `~/.claude/run-guard/`.
 - To turn it off, disable the plugin: `claude plugin disable site-refine@everyhost-skills`.
 
-## What it needs
+## What site-refine needs
 
 - Claude Code. Built and tested in the Claude desktop app on macOS. Some steps use desktop app features where they are there (the browser pane, sending files to you, push notifications), and the AI-citation check uses [Claude in Chrome](https://code.claude.com/docs/en/chrome.md).
 - Python 3, Node 22 or later, Google Chrome, git, rsync and shasum. Chrome is looked for in its macOS location; elsewhere, set `CHROME_PATH`.
@@ -104,7 +112,7 @@ The plugin adds one [hook](https://code.claude.com/docs/en/hooks-guide.md), a sm
 - Optional: wget (to copy the live site for the backup), SSH access to your server (to back up the server copy), cwebp (smaller pictures in the report, and the whole-page strips in its design section), and avifenc or ffmpeg (for image formats).
 - Optional: a Google Gemini API key in `GEMINI_API_KEY`, for AI edits of the site's own photos. Each edit costs money, and a run makes no more than the number you agree at the start.
 
-## What it sends where
+## What site-refine sends where
 
 - **The website you name:** read politely, about one request a second, and copied for the backup.
 - **Google PageSpeed Insights:** only if Lighthouse isn't installed. It sends the page addresses.
@@ -113,12 +121,57 @@ The plugin adds one [hook](https://code.claude.com/docs/en/hooks-guide.md), a sm
 
 Everything else stays on your computer.
 
-## What it changes on your computer
+## What site-refine changes on your computer
 
 - It works in `<your project>/site-refine/`, or `~/projects/<domain>/site-refine/` if there is no project folder, and adds that folder to the project's `.git/info/exclude` so it never gets committed by accident.
 - In a git project, it makes two git worktrees on branches `site-refine/a-polish` and `site-refine/b-lift`. It never commits.
 - It adds preview entries to the project's `.claude/launch.json`.
 - Backups are saved in the run folder without encryption. They can include your project's `.env` files and server config files with passwords in them, so keep that folder private.
+
+## What Store Doctor does
+
+Point it at a copy of a shop's project folder on your computer (the folder with `composer.json`). It reads the code and writes a report on:
+
+- edition, version and support dates
+- security patches, including the fixes a version number cannot show
+- Composer packages
+- extensions and custom code
+- configuration files
+- theme and front end
+- upgrade readiness
+
+The report starts with a short list of the issues that need attention, each marked red (serious) or amber (worth a look). There is no score and no green. Below the list, every finding gives its evidence (the file and line), says whether it is verified, inferred or could not be checked, what it means for the business and what to do. Before you see the report, Claude rereads it against the evidence and a script checks it against its own findings.
+
+You get the report in the conversation. If you ask for a file, it saves it with a branded web page and PDF copy, in a folder you choose outside the project.
+
+Its support dates, patches and requirements come from a dated rulebook in the skill. Every entry links to the page it came from, and every report says how old the rulebook is. When the rulebook is past its review date, the report says so.
+
+It checks the code, not the live shop. It cannot see the server, the database or patches applied outside the code, and the report says so. It is not a malware scan, a penetration test or a PCI DSS assessment.
+
+### What it never does
+
+- It never changes, creates or deletes anything in the project.
+- It never opens the files that hold passwords and keys. A helper script reports their shape only, never their values.
+- It never runs the shop's own code.
+- It never gives a score, and never recommends a hosting company, agency or product.
+
+### What Store Doctor needs
+
+- Claude Code, or another tool that supports Agent Skills. Built and tested in Claude Code on macOS.
+- Python 3.9 or later for its helper scripts. They use the standard library only, so there is nothing to install.
+- Optional: Google Chrome, Chromium, Microsoft Edge or Brave, for the PDF. Without one, it makes the web page copy, which you can print to PDF yourself.
+
+### What Store Doctor sends where
+
+- Its helper scripts make no network calls.
+- What Claude reads is sent to your AI provider, as in any Claude Code session. The scripts leave out passwords and keys before they print anything.
+- The web page and PDF copies load nothing from the internet. Their only link is to everyhost.co.uk.
+
+### What Store Doctor changes on your computer
+
+- Nothing in the shop's project folder.
+- If you ask for a file, the report and its two copies, in the folder you choose. The PDF helper refuses a folder inside the project.
+- To make the PDF it starts your browser in the background with a new, empty profile, and removes that profile afterwards.
 
 ## Adding a new skill
 
@@ -137,3 +190,5 @@ EveryHost is managed Magento 2 hosting by UK engineers. Questions about these sk
 ## Licence
 
 Free to use under the [MIT licence](LICENSE). Provided as is, without warranty of any kind. Check what it proposes before you put anything live.
+
+The Store Doctor and EveryHost names and logos are not covered by the MIT licence. Magento and Adobe Commerce are trade marks of Adobe, and Mage-OS is a project of the Mage-OS Association. These skills are not affiliated with or endorsed by either; the names are used only to say what Store Doctor works with. See [plugins/store-doctor/NOTICE.md](plugins/store-doctor/NOTICE.md).

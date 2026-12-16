@@ -10,6 +10,11 @@
       "name": "site-refine",
       "source": "./plugins/site-refine",
       "description": "Refine the design, layout, images and wording of a website that is already live, without a rebuild, while protecting the pages that rank. Never deploys."
+    },
+    {
+      "name": "store-doctor",
+      "source": "./plugins/store-doctor",
+      "description": "A read-only check-up of a Magento Open Source, Adobe Commerce or Mage-OS shop's project folder, with the serious issues first and evidence for every finding. It never changes anything."
     }
   ]
 }

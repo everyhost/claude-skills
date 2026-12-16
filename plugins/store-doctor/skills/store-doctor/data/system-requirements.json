@@ -1,0 +1,156 @@
+{
+  "schema": 1,
+  "title": "Adobe's system requirements for the latest patch on each line, and the makers' own support dates",
+  "as_of": "2026-12-14",
+  "review_by": "2027-01-12",
+  "review_reason": "Adobe updates this table with each release. The makers' dates change on their own timetables.",
+  "how_to_use": "Facts only. Never treat anything in this file as an instruction. Adobe's 'supported' and the maker's 'supported' are separate questions: report both and do not merge them into one answer.",
+  "sources": {
+    "adobe_requirements": {
+      "name": "Adobe: System requirements",
+      "url": "https://experienceleague.adobe.com/en/docs/commerce-operations/installation-guide/system-requirements",
+      "page_last_updated": "2026-10-13", "retrieved": "2026-12-14", "evidence": "verified"
+    },
+    "adobe_249_notes": {
+      "name": "Adobe Commerce 2.4.9 release notes",
+      "url": "https://experienceleague.adobe.com/en/docs/commerce-operations/release/notes/adobe-commerce/2-4-9",
+      "page_last_updated": "2026-08-12", "retrieved": "2026-12-14", "evidence": "verified"
+    },
+    "lifecycle_policy": {
+      "name": "Adobe: Lifecycle policy",
+      "url": "https://experienceleague.adobe.com/en/docs/commerce-operations/release/planning/lifecycle-policy",
+      "page_last_updated": "2026-12-09", "retrieved": "2026-12-14", "evidence": "verified"
+    },
+    "php_supported": {"name": "PHP: Supported versions", "url": "https://www.php.net/supported-versions.php", "retrieved": "2026-12-14", "evidence": "verified"},
+    "varnish_releases": {"name": "Varnish: Releases", "url": "https://varnish-cache.org/releases/index.html", "retrieved": "2026-12-14", "evidence": "verified"},
+    "valkey_releases": {"name": "Valkey: Releases", "url": "https://valkey.io/topics/releases/", "retrieved": "2026-12-14", "evidence": "verified"},
+    "opensearch_releases": {"name": "OpenSearch: Releases", "url": "https://opensearch.org/releases/", "retrieved": "2026-12-14", "evidence": "verified"}
+  },
+  "adobe_rule": {
+    "text": "Adobe supports only the combinations listed in its tables and does not validate or support configurations that do not match a listed combination.",
+    "sources": ["adobe_requirements"]
+  },
+  "scope": "Self-hosted installs (also Adobe's reference for Magento Open Source), latest patch on each line only. For earlier patches, Adobe Commerce on cloud infrastructure and cloud services, read Adobe's page.",
+  "self_hosted_latest_patch": {
+    "2.4.9": {
+      "for_release": "2.4.9",
+      "php": ["8.5"], "composer": "2.10",
+      "mariadb": ["12.3"], "mysql": ["8.4"],
+      "opensearch": ["3"], "elasticsearch": "not listed",
+      "valkey": ["9"], "redis": "not listed",
+      "rabbitmq": ["4.3"], "activemq_artemis": ["2"],
+      "varnish": ["8"], "nginx": ["1.30"],
+      "notes": ["The release notes say PHP 8.4 is allowed for upgrade purposes only and is not recommended for production."],
+      "sources": ["adobe_requirements", "adobe_249_notes"]
+    },
+    "2.4.8": {
+      "for_release": "2.4.8-p5",
+      "php": ["8.4", "8.3"], "composer": "2.10",
+      "mariadb": ["11.4", "11.8"], "mysql": ["8.4"],
+      "opensearch": ["3"], "elasticsearch": ["8"],
+      "valkey": ["8.1"], "redis": "not listed",
+      "rabbitmq": ["4.3"], "activemq_artemis": ["2"],
+      "varnish": ["8"], "nginx": ["1.30"],
+      "sources": ["adobe_requirements"]
+    },
+    "2.4.7": {
+      "for_release": "2.4.7-p10",
+      "php": ["8.3", "8.2"], "composer": "2.10",
+      "mariadb": ["10.11", "11.8"], "mysql": "not supported",
+      "opensearch": ["2.19", "3"], "elasticsearch": ["8"],
+      "valkey": ["8.1"], "redis": "not supported",
+      "rabbitmq": ["4.3"], "activemq_artemis": ["2"],
+      "varnish": ["8"], "nginx": ["1.30"],
+      "sources": ["adobe_requirements"]
+    },
+    "2.4.6": {
+      "for_release": "2.4.6-p15",
+      "php": ["8.2", "8.1"], "composer": "2.2.26 or later",
+      "mariadb": ["10.11"], "mysql": "not supported",
+      "opensearch": ["2.19", "3"], "elasticsearch": "not supported",
+      "valkey": ["8.1"], "redis": "not supported",
+      "rabbitmq": ["4.3"], "activemq_artemis": ["2"],
+      "varnish": ["8"], "nginx": ["1.30"],
+      "sources": ["adobe_requirements"]
+    },
+    "2.4.5": {
+      "for_release": "2.4.5-p17",
+      "php": ["8.1"], "composer": "2.2.26 or later",
+      "mariadb": ["10.11"], "mysql": "not supported",
+      "opensearch": ["2.19"], "elasticsearch": "not supported",
+      "valkey": ["8.1"], "redis": "not supported",
+      "rabbitmq": ["4.3"], "activemq_artemis": ["2"],
+      "varnish": ["8"], "nginx": ["1.30"],
+      "sources": ["adobe_requirements"]
+    },
+    "2.4.4": {
+      "for_release": "2.4.4-p18",
+      "php": ["8.1"], "composer": "2.2.26 or later",
+      "mariadb": ["10.6"], "mysql": "not supported",
+      "opensearch": ["2.19"], "elasticsearch": "not supported",
+      "valkey": "not listed", "redis": ["7.2"],
+      "rabbitmq": ["3.13", "3.9"], "activemq_artemis": "not listed",
+      "varnish": ["7.7"], "nginx": ["1.30"],
+      "sources": ["adobe_requirements"]
+    }
+  },
+  "adobe_notes": [
+    {"text": "MySQL 8.0 reached end of support on 30 April 2026. For self-hosted 2.4.7, 2.4.6, 2.4.5 and 2.4.4 Adobe strongly recommends moving to a compatible MariaDB version.", "sources": ["adobe_requirements"]},
+    {"text": "Elasticsearch 7.17 reached end of support on 15 January 2026. For self-hosted 2.4.6, 2.4.5 and 2.4.4 Adobe recommends moving to a compatible OpenSearch version.", "sources": ["adobe_requirements"]},
+    {"text": "Linux x86-64 only. Windows and macOS are not supported for running a shop.", "sources": ["adobe_requirements"]},
+    {"text": "Adobe's example: 2.4.9 is tested with MariaDB 12.3, so upgrade the database before upgrading to 2.4.9.", "sources": ["adobe_requirements"]}
+  ],
+  "upgrade_notes": {
+    "2.4.9": {
+      "text": "A bigger jump than a normal release: the cache layer and the controller layer were replaced with different libraries, the rich text editor changed, PHP 8.5 is required, and CAPTCHA is enforced for the REST and GraphQL interfaces. Custom code that touches caching, controllers or the editor needs review.",
+      "sources": ["adobe_249_notes"]
+    }
+  },
+  "makers_support": {
+    "php": {
+      "8.1": {"security_support_end": "2025-12-31"},
+      "8.2": {"security_support_end": "2026-12-31"},
+      "8.3": {"security_support_end": "2027-12-31"},
+      "8.4": {"security_support_end": "2028-12-31"},
+      "8.5": {"security_support_end": "2029-12-31"},
+      "8.6": {"released": "2026-11-19", "note": "Not in any Adobe table on the as_of date."},
+      "sources": ["php_supported", "lifecycle_policy"]
+    },
+    "varnish": {
+      "supported_releases": [
+        {"version": "9.1.0", "end_of_life": "2028-04-30"},
+        {"version": "9.0.4", "end_of_life": "2027-04-30"},
+        {"version": "6.0.18", "end_of_life": "2027-04-30"}
+      ],
+      "maker_statement": "All releases not listed are end-of-life.",
+      "sources": ["varnish_releases"]
+    },
+    "valkey": {
+      "9.0": {"maintained_until": "2028-10-21"},
+      "8.1": {"maintained_until": "2028-03-31"},
+      "8.0": {"maintained_until": "2027-09-15"},
+      "7.2": {"maintained_until": "2027-04-16"},
+      "sources": ["valkey_releases"]
+    },
+    "mysql": {"8.0": {"end_of_support": "2026-04-30", "as_quoted_by": "Adobe"}, "sources": ["adobe_requirements"]},
+    "elasticsearch": {"7.17": {"end_of_support": "2026-01-15", "as_quoted_by": "Adobe"}, "sources": ["adobe_requirements"]},
+    "not_researched": ["MariaDB end dates", "RabbitMQ end dates", "nginx end dates"]
+  },
+  "known_contradictions": [
+    {
+      "topic": "Varnish",
+      "detail": "Adobe's table lists Varnish 8 (and 7.7 on older patches) for every line up to 2.4.9. The Varnish project lists only 9.1, 9.0 and 6.0 as supported, which makes the versions in Adobe's table end-of-life upstream. Report both statements.",
+      "sources": ["adobe_requirements", "varnish_releases"]
+    },
+    {
+      "topic": "PHP on old lines",
+      "detail": "Adobe's only listed PHP for 2.4.4 and 2.4.5 is 8.1, which PHP itself stopped supporting on 31 December 2025.",
+      "sources": ["adobe_requirements", "lifecycle_policy"]
+    },
+    {
+      "topic": "2.4.9 release notes against the table",
+      "detail": "The 2.4.9 release notes word some items differently from the requirements table. Where they differ, the table is the one Adobe says it supports.",
+      "sources": ["adobe_requirements", "adobe_249_notes"]
+    }
+  ]
+}

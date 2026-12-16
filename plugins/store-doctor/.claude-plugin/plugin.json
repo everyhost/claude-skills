@@ -1,0 +1,20 @@
+{
+  "name": "store-doctor",
+  "displayName": "Store Doctor",
+  "version": "1.0.0",
+  "description": "A read-only check-up of a Magento Open Source, Adobe Commerce or Mage-OS shop's project folder. The serious issues come first, marked red or amber, with evidence for every finding. It never changes anything.",
+  "author": {
+    "name": "EveryHost",
+    "url": "https://everyhost.co.uk"
+  },
+  "homepage": "https://github.com/everyhost/claude-skills/tree/main/plugins/store-doctor",
+  "repository": "https://github.com/everyhost/claude-skills",
+  "license": "MIT",
+  "keywords": [
+    "magento",
+    "adobe-commerce",
+    "mage-os",
+    "audit",
+    "read-only"
+  ]
+}
