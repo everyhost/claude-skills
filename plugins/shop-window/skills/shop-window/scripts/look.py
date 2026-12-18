@@ -39,7 +39,7 @@ import urllib.robotparser
 import zlib
 from html.parser import HTMLParser
 
-VERSION = "1.0.2"
+VERSION = "1.0.3"
 UA_NAME = "ShopWindow"
 UA = "Mozilla/5.0 (compatible; %s/%s; +https://github.com/everyhost/claude-skills)" % (UA_NAME, VERSION)
 MAX_REQUESTS = 24
@@ -92,6 +92,10 @@ MAGENTO_COOKIES = {"mage-cache-storage", "mage-cache-sessid", "form_key", "priva
 
 class BudgetSpent(Exception):
     pass
+
+
+class NotMagento(Exception):
+    """The home page shows another platform's signs and none of Magento's: look no further."""
 
 
 class Budget:
@@ -651,6 +655,12 @@ def main():
             out["blocked_note"] = ("The shop answered %s to an ordinary request. A firewall or bot filter may be turning away tools "
                                    "like this one, or the shop may be down. Shop Window does not try to get round it." % blocked)
         if not blocked and h["status"] == 200:
+            # Magento first: a shop on another platform gets no more requests and no speed test.
+            first = recognise([h], cookies, headers_seen)
+            out["platform_check"] = {"platform": first["platform"], "from": "the home page",
+                                     "other_platform_signs": first["other_platform_signs"]}
+            if first["platform"] == "other":
+                raise NotMagento(" and ".join(first["other_platform_signs"]))
             for u in named:
                 n = len([k for k in pages if k.startswith("named")]) + 1
                 r = visit("named%d" % n, u)
@@ -712,6 +722,10 @@ def main():
                                                        "so no static file was fetched. Its files may be loaded by a script."}
     except BudgetSpent:
         out["budget_note"] = "Stopped at the request limit (%d)." % MAX_REQUESTS
+    except NotMagento as other:
+        out["stopped"] = ("The home page shows signs of %s and none of Magento. Shop Window is for Magento shops only "
+                          "(Magento Open Source, Adobe Commerce or Mage-OS), so it stopped after the home page and asked "
+                          "for nothing else." % other)
     out.setdefault("blocked", None)
     out["skipped"] = skipped
     out["tls"] = tls_facts(pu.hostname, pu.port or 443) if pu.scheme == "https" else {"valid": None, "error": "the address is not https"}

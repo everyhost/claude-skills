@@ -1,7 +1,7 @@
 {
   "name": "shop-window",
   "displayName": "Shop Window",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "For Magento shops only (Magento Open Source, Adobe Commerce or Mage-OS). A read-only check of the shop from its public web address, the way a visitor's browser sees it: HTTPS and security headers, caching, speed and Core Web Vitals, search engines, AI search tools, accessibility basics and the phone layout. The serious issues come first, with evidence for every finding. On another platform, such as Shopify, it stops and says so.",
   "author": {
     "name": "EveryHost",

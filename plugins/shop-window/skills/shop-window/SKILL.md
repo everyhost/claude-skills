@@ -4,7 +4,7 @@ description: For Magento shops only: Magento Open Source, Adobe Commerce or Mage
 license: MIT. Complete terms in LICENSE.txt
 compatibility: Needs Python 3.9 or later and network access to the shop. Speed checks and pictures need Lighthouse with Google Chrome, Chromium or Microsoft Edge, or the person's agreement to use Google's PageSpeed Insights. Works on macOS, Linux and Windows. Checks of a shop's code and server are not part of this skill.
 metadata:
-  version: "1.0.2"
+  version: "1.0.3"
 ---
 
 # Shop Window
@@ -59,7 +59,9 @@ Write every file for this check there, by its full path.
 python3 scripts/look.py "<the shop's address>" > "<scratch>/look.json"
 ```
 
-Add `--page "<address>"` (up to three times) for pages the person wants included, such as a product they care about. Read the JSON. If it has `stopped`, say why in plain words and stop. If `blocked` is set, carry on: the report explains what could not be seen.
+Add `--page "<address>"` (up to three times) for pages the person wants included, such as a product they care about. Read the JSON. If it has `stopped`, say why in plain words and stop: no speed test and no report. If `blocked` is set, carry on: the report explains what could not be seen.
+
+look.py checks for Magento first, from the home page, before it asks for any other page. Then tell the person in one line what `recognition.platform` shows: `magento-2`, `magento-2-weak` or `magento-1` means Magento was recognised (say which, and the signs in a few words); `unknown` means Magento could not be confirmed, for example behind a separate front end, so the check carries on with the general checks and the report says so. Another platform's signs (`other`) stop look.py before this point.
 
 ### Step 4. Measure speed and take pictures
 

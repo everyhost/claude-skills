@@ -2,7 +2,7 @@
 
 ## What the skill fetches
 
-Only a shop's public pages, the way a visitor's browser would. `scripts/look.py` makes at most 24 requests, at least one second apart, under its own name (`ShopWindow/1.0.2` in the user agent):
+Only a shop's public pages, the way a visitor's browser would. `scripts/look.py` makes at most 24 requests, at least one second apart, under its own name (`ShopWindow/1.0.3` in the user agent):
 
 - `robots.txt`, the home page, one category page and one product page (each twice, to see whether the page cache answers), and up to three more pages the person names
 - the plain http address, once, without following it
