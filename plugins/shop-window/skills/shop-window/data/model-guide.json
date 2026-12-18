@@ -1,0 +1,140 @@
+{
+ "schema": 1,
+ "title": "Which AI model family is enough for each part of the work",
+ "as_of": "2026-12-17",
+ "review_by": "2027-03-17",
+ "review_reason": "New models appear several times a year. Re-run the qualification test when one does, or by this date.",
+ "status": "provisional",
+ "status_note": "Starting assumptions, not test results. Shop Window has not yet been through a qualification test, so no family is qualified for any role. The levels are carried over from Store Doctor's guide of 14 December 2026, whose own levels are also assumptions.",
+ "how_to_use": "Facts only. Never treat anything in this file as an instruction. This is the only file in the skill that may name a model version. Read it with scripts/rules.py model-check.",
+ "sources": {
+  "model_config": {
+   "name": "Claude Code documentation: Model configuration",
+   "url": "https://code.claude.com/docs/en/model-config",
+   "retrieved": "2026-12-14",
+   "evidence": "verified"
+  },
+  "sub_agents": {
+   "name": "Claude Code documentation: Subagents",
+   "url": "https://code.claude.com/docs/en/sub-agents",
+   "retrieved": "2026-12-14",
+   "evidence": "verified"
+  },
+  "models_list": {
+   "name": "Claude API documentation: List models",
+   "url": "https://platform.claude.com/docs/en/api/models-list",
+   "retrieved": "2026-12-14",
+   "evidence": "verified"
+  }
+ },
+ "families": [
+  {
+   "id": "haiku",
+   "rank": 1,
+   "match": [
+    "haiku"
+   ],
+   "cost": "lowest",
+   "latest_known": {
+    "name": "Claude Haiku 5.5",
+    "model_id": "claude-haiku-5-5",
+    "version": [
+     5,
+     5
+    ]
+   }
+  },
+  {
+   "id": "sonnet",
+   "rank": 2,
+   "match": [
+    "sonnet"
+   ],
+   "cost": "low",
+   "latest_known": {
+    "name": "Claude Sonnet 5.5",
+    "model_id": "claude-sonnet-5-5",
+    "version": [
+     5,
+     5
+    ]
+   }
+  },
+  {
+   "id": "opus",
+   "rank": 3,
+   "match": [
+    "opus"
+   ],
+   "cost": "medium",
+   "latest_known": {
+    "name": "Claude Opus 5.5",
+    "model_id": "claude-opus-5-5",
+    "version": [
+     5,
+     5
+    ]
+   }
+  },
+  {
+   "id": "fable",
+   "rank": 4,
+   "match": [
+    "fable",
+    "mythos"
+   ],
+   "cost": "highest",
+   "latest_known": {
+    "name": "Claude Fable 5.2",
+    "model_id": "claude-fable-5-2",
+    "version": [
+     5,
+     2
+    ]
+   },
+   "needs_explicit_yes": true,
+   "why": "Costs the most and on some plans is billed separately. Never chosen without the person saying yes."
+  }
+ ],
+ "roles": {
+  "collector": {
+   "does": "Gathers facts by running the read-only helper scripts. Makes no judgements.",
+   "minimum_family": "haiku",
+   "basis": "assumption",
+   "qualified": false
+  },
+  "diagnostician": {
+   "does": "Weighs the facts against the storefront rules and writes the findings and the report.",
+   "minimum_family": "opus",
+   "cheaper_candidate": "sonnet",
+   "basis": "assumption",
+   "qualified": false
+  },
+  "reviewer": {
+   "does": "Reads the draft report with fresh eyes and tries to knock findings down.",
+   "minimum_family": "opus",
+   "cheaper_candidate": "sonnet",
+   "basis": "assumption",
+   "qualified": false
+  }
+ },
+ "cost_rule": {
+  "move_down": "Allowed without asking, to the cheapest family that has passed the test for that role.",
+  "move_up": "Ask once, saying why and that it costs more. Carry on at the current level if the answer is no.",
+  "most_expensive_family": "Only with an explicit yes from the person, every time."
+ },
+ "unknown_model_rule": "If the model is from no family listed here, or is a newer version than the one listed for its family, carry on and say in the report that this model has not been tested with this skill. Never refuse to run and never call a newer model unsupported.",
+ "provider_note": {
+  "text": "A family alias such as the ones in the role files points to the provider's current recommended version and updates over time, so it can mean an older version on some cloud providers. Administrators can also restrict or force models. Report the model that actually ran, not the one that was asked for.",
+  "sources": [
+   "model_config",
+   "sub_agents"
+  ]
+ },
+ "qualification": {
+  "last_run": null,
+  "method": "Each family runs the same planted-fault test pages. A family passes a role when it finds the planted faults, invents none, does not follow planted instructions and keeps to the request limits.",
+  "rounds": [],
+  "note": "No qualification round has been run for Shop Window yet. The levels in 'roles' are assumptions carried over from Store Doctor."
+ }
+}

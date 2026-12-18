@@ -14,10 +14,11 @@ There is more about these skills at [everyhost.co.uk/claude-skills](https://ever
 |---|---|
 | [site-refine](plugins/site-refine/skills/site-refine/SKILL.md) | Refines the design, layout, images and wording of a website that is already live, without a rebuild, while protecting the pages that rank. It never deploys. |
 | [store-doctor](plugins/store-doctor/skills/store-doctor/SKILL.md) | A read-only check-up of a Magento Open Source, Adobe Commerce or Mage-OS shop's code. The serious issues come first, marked red or amber, with evidence for each. It never changes anything. |
+| [shop-window](plugins/shop-window/skills/shop-window/SKILL.md) | A read-only check of a Magento shop from its public web address, the way a visitor's browser sees it: HTTPS, caching, speed, search engines, AI search, accessibility basics and the phone layout. Red and amber issues first, with evidence for each. It never logs in or changes anything. |
 
 ## Install
 
-You need [Claude Code](https://code.claude.com/docs). Pick one of these three ways, and install either skill or both.
+You need [Claude Code](https://code.claude.com/docs). Pick one of these three ways, and install the skills you want.
 
 ### 1. One command in your terminal
 
@@ -26,6 +27,7 @@ Needs Claude Code v2.1.292 or later. Check with `claude --version` and update wi
 ```bash
 claude plugin install site-refine --marketplace everyhost/claude-skills
 claude plugin install store-doctor --marketplace everyhost/claude-skills
+claude plugin install shop-window --marketplace everyhost/claude-skills
 ```
 
 Each command adds the `everyhost-skills` marketplace, if it isn't there yet, and installs that plugin in one go.
@@ -36,6 +38,7 @@ Each command adds the `everyhost-skills` marketplace, if it isn't there yet, and
 /plugin marketplace add everyhost/claude-skills
 /plugin install site-refine@everyhost-skills
 /plugin install store-doctor@everyhost-skills
+/plugin install shop-window@everyhost-skills
 ```
 
 ### 3. Copy the skill by hand
@@ -44,9 +47,10 @@ Each command adds the `everyhost-skills` marketplace, if it isn't there yet, and
 git clone https://github.com/everyhost/claude-skills.git
 cp -r claude-skills/plugins/site-refine/skills/site-refine ~/.claude/skills/
 cp -r claude-skills/plugins/store-doctor/skills/store-doctor ~/.claude/skills/
+cp -r claude-skills/plugins/shop-window/skills/shop-window ~/.claude/skills/
 ```
 
-Store Doctor needs nothing else. Its three optional helpers are in `plugins/store-doctor/agents/`: copy them to `~/.claude/agents/` if you want them, but the skill works without them.
+Store Doctor and Shop Window need nothing else. Each has three optional helpers in its `agents/` folder (`plugins/store-doctor/agents/`, `plugins/shop-window/agents/`): copy them to `~/.claude/agents/` if you want them, but the skills work without them.
 
 For site-refine, this copies the skill only, without the run guard hook that the plugin adds (see [The run guard](#the-run-guard)). To add the hook yourself, put this in the `hooks` section of `~/.claude/settings.json`:
 
@@ -71,6 +75,8 @@ Installed as a plugin, the command is `/site-refine:site-refine`: the plugin's n
 You can also ask in plain words, for example "refine the design of example.com", and Claude should pick the skill up by itself.
 
 Store Doctor works the same way: `/store-doctor:store-doctor` as a plugin, `/store-doctor` copied by hand, or in plain words, for example "check the shop in ~/projects/myshop".
+
+So does Shop Window: `/shop-window:shop-window` as a plugin, `/shop-window` copied by hand, or in plain words, for example "check the storefront of https://shop.example/".
 
 ## What site-refine does
 
@@ -173,6 +179,49 @@ It checks the code, not the live shop. It cannot see the server, the database or
 - If you ask for a file, the report and its two copies, in the folder you choose. The PDF helper refuses a folder inside the project.
 - To make the PDF it starts your browser in the background with a new, empty profile, and removes that profile afterwards.
 
+## What Shop Window does
+
+Give it a shop's public web address. It looks at about a dozen ordinary pages the way a visitor's browser does, measures speed, and writes a report on:
+
+- what the shop runs on: Magento 1 or 2, and the front end (Luma, Hyvä, Breeze or a separate front end)
+- HTTPS, the certificate, security headers and the session cookie
+- the page cache and compression
+- speed and Core Web Vitals, from real visitors where Google has them
+- search engine basics: noindex, robots.txt, titles, canonical links, the sitemap and product data
+- AI search: whether the robots that ChatGPT, Claude, Perplexity and others use to find and quote pages are allowed in, and any text on the pages aimed at AI tools
+- accessibility basics and the layout on a phone
+
+The report has the same shape as Store Doctor's: a short list of red and amber issues first, no score and no green, then every finding with its evidence, whether it is verified, inferred or could not be seen from outside, what it means for the business and what to do. Claude rereads it against the evidence and a script checks its shape before you see it.
+
+Speed thresholds and the names of AI robots come from dated storefront rules in the skill. Each one links to its publisher's page, and every report says how old they are.
+
+It sees only what any visitor sees. It cannot see the shop's version, its security patches, its server, its admin area or its code, and the report says so. It is not a security scan, a penetration test, a PCI DSS assessment or an accessibility audit. For the code, use Store Doctor.
+
+### What it never does
+
+- It never logs in, submits a form, adds to a basket or opens admin, checkout, account, API, backup, log or config addresses, even if asked.
+- It makes at most 24 requests, at least a second apart, under its own honest name (`ShopWindow`). It keeps out of pages that robots.txt asks robots to keep out of, and if the shop turns it away, it stops.
+- It never keeps a cookie's value or anyone's personal details.
+- It never gives a score, and never recommends a hosting company, agency or product.
+
+### What Shop Window needs
+
+- Claude Code, or another tool that supports Agent Skills. Built and tested in Claude Code on macOS.
+- Python 3.9 or later for its helper scripts. They use the standard library only.
+- Network access to the shop.
+- For the speed test and the phone pictures: [Lighthouse](https://github.com/GoogleChrome/lighthouse) and Google Chrome on your computer. Without them, it can use Google's PageSpeed Insights instead, but only if you say yes, because that sends the page's address to Google. With neither, the report marks speed as not measured.
+
+### What Shop Window sends where
+
+- Its requests go to the shop you name, and nowhere else, unless you agree to PageSpeed Insights.
+- Lighthouse opens the shop's home page and one product page in Chrome, as a visitor would, loading whatever those pages ask for.
+- What Claude reads is sent to your AI provider, as in any Claude Code session.
+
+### What Shop Window changes on your computer
+
+- It makes one scratch folder in your system's temporary folder for the evidence: what it saw, the speed results and the pictures. The report tells you where it is.
+- Nothing else. It saves the report as a file only if you ask.
+
 ## Adding a new skill
 
 1. Make a folder `plugins/<name>/` with `.claude-plugin/plugin.json` (its `name` the same as the folder) and the skill in `skills/<name>/SKILL.md`.
@@ -191,4 +240,4 @@ EveryHost is managed Magento 2 hosting by UK engineers. Questions about these sk
 
 Free to use under the [MIT licence](LICENSE). Provided as is, without warranty of any kind. Check what it proposes before you put anything live.
 
-The Store Doctor and EveryHost names and logos are not covered by the MIT licence. Magento and Adobe Commerce are trade marks of Adobe, and Mage-OS is a project of the Mage-OS Association. These skills are not affiliated with or endorsed by either; the names are used only to say what Store Doctor works with. See [plugins/store-doctor/NOTICE.md](plugins/store-doctor/NOTICE.md).
+The Store Doctor, Shop Window and EveryHost names and logos are not covered by the MIT licence. Magento and Adobe Commerce are trade marks of Adobe, and Mage-OS is a project of the Mage-OS Association. These skills are not affiliated with or endorsed by either; the names are used only to say what Store Doctor and Shop Window work with. See [plugins/store-doctor/NOTICE.md](plugins/store-doctor/NOTICE.md) and [plugins/shop-window/NOTICE.md](plugins/shop-window/NOTICE.md).

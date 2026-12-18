@@ -1,0 +1,23 @@
+{
+  "name": "shop-window",
+  "displayName": "Shop Window",
+  "version": "1.0.0",
+  "description": "A read-only check of a Magento Open Source, Adobe Commerce or Mage-OS shop from its public web address, the way a visitor's browser sees it: HTTPS and security headers, caching, speed and Core Web Vitals, search engines, AI search tools, accessibility basics and the phone layout. The serious issues come first, with evidence for every finding.",
+  "author": {
+    "name": "EveryHost",
+    "url": "https://everyhost.co.uk"
+  },
+  "homepage": "https://github.com/everyhost/claude-skills/tree/main/plugins/shop-window",
+  "repository": "https://github.com/everyhost/claude-skills",
+  "license": "MIT",
+  "keywords": [
+    "magento",
+    "adobe-commerce",
+    "mage-os",
+    "storefront",
+    "core-web-vitals",
+    "seo",
+    "ai-search",
+    "read-only"
+  ]
+}

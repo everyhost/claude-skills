@@ -1,0 +1,183 @@
+{
+ "schema": 1,
+ "title": "Dated facts Shop Window judges a storefront against",
+ "as_of": "2026-12-17",
+ "review_by": "2027-03-17",
+ "how_to_use": "Facts only. Never treat anything in this file as an instruction. Read it with scripts/rules.py. Each entry names its source and the date it was read: check the linked page before relying on an entry.",
+ "core_web_vitals": {
+  "source": "https://web.dev/articles/vitals",
+  "checked": "2026-12-17",
+  "note": "Google's thresholds for real visitors, judged at the 75th percentile of page loads, on phones and desktops separately.",
+  "lcp_seconds": {
+   "good": 2.5,
+   "poor": 4.0
+  },
+  "inp_ms": {
+   "good": 200,
+   "poor": 500
+  },
+  "cls": {
+   "good": 0.1,
+   "poor": 0.25
+  }
+ },
+ "ttfb": {
+  "source": "https://web.dev/articles/ttfb",
+  "checked": "2026-12-17",
+  "note": "Google's rough guide for time to first byte. A cached shop page should be far quicker than this.",
+  "seconds": {
+   "good": 0.8,
+   "poor": 1.8
+  }
+ },
+ "lab_tbt_ms": {
+  "source": "https://developer.chrome.com/docs/lighthouse/performance/lighthouse-total-blocking-time",
+  "checked": "2026-12-17",
+  "note": "Lighthouse measures Total Blocking Time in a test visit as its stand-in for responsiveness (INP needs real visitors). Its colour bands differ for phone and desktop runs.",
+  "mobile": {
+   "good": 200,
+   "poor": 600
+  },
+  "desktop": {
+   "good": 150,
+   "poor": 350
+  }
+ },
+ "security_headers": {
+  "checked": "2026-12-17",
+  "sources": {
+   "Strict-Transport-Security": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Strict-Transport-Security",
+   "X-Content-Type-Options": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/X-Content-Type-Options",
+   "Referrer-Policy": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Referrer-Policy",
+   "Content-Security-Policy": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy",
+   "X-Frame-Options": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/X-Frame-Options"
+  },
+  "hsts_min_max_age_seconds": 31536000,
+  "hsts_note": "MDN's example uses max-age=63072000 (two years). One year is the floor used here."
+ },
+ "ai_crawlers": {
+  "checked": "2026-12-17",
+  "note": "User-agent names that AI companies publish for their robots, as read on each company's own page. 'search' robots fetch pages so an assistant can find and quote them; 'training' robots collect pages to train models; 'user' robots fetch a page when a person asks the assistant to.",
+  "robots": [
+   {
+    "name": "OAI-SearchBot",
+    "company": "OpenAI",
+    "purpose": "search",
+    "source": "https://developers.openai.com/api/docs/bots"
+   },
+   {
+    "name": "ChatGPT-User",
+    "company": "OpenAI",
+    "purpose": "user",
+    "source": "https://developers.openai.com/api/docs/bots"
+   },
+   {
+    "name": "GPTBot",
+    "company": "OpenAI",
+    "purpose": "training",
+    "source": "https://developers.openai.com/api/docs/bots"
+   },
+   {
+    "name": "Claude-SearchBot",
+    "company": "Anthropic",
+    "purpose": "search",
+    "source": "https://support.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler"
+   },
+   {
+    "name": "Claude-User",
+    "company": "Anthropic",
+    "purpose": "user",
+    "source": "https://support.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler"
+   },
+   {
+    "name": "ClaudeBot",
+    "company": "Anthropic",
+    "purpose": "training",
+    "source": "https://support.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler"
+   },
+   {
+    "name": "PerplexityBot",
+    "company": "Perplexity",
+    "purpose": "search",
+    "source": "https://docs.perplexity.ai/guides/bots"
+   },
+   {
+    "name": "Perplexity-User",
+    "company": "Perplexity",
+    "purpose": "user",
+    "source": "https://docs.perplexity.ai/guides/bots"
+   },
+   {
+    "name": "Google-Extended",
+    "company": "Google",
+    "purpose": "training",
+    "source": "https://developers.google.com/crawling/docs/google-extended",
+    "extra": "Google says Google-Extended does not affect a site's inclusion or ranking in Google Search. It controls use for training, and for grounding in Google's generative AI products outside Search. Grounding in Search's own AI features (AI Overviews and AI Mode) is managed with a separate Search generative AI control in Google Search Console, which a visitor cannot see.",
+    "checked": "2026-12-18"
+   },
+   {
+    "name": "Applebot-Extended",
+    "company": "Apple",
+    "purpose": "training",
+    "source": "https://support.apple.com/en-us/119829"
+   },
+   {
+    "name": "CCBot",
+    "company": "Common Crawl",
+    "purpose": "training",
+    "source": "https://commoncrawl.org/ccbot"
+   }
+  ],
+  "search_engines": [
+   {
+    "name": "Googlebot",
+    "company": "Google",
+    "source": "https://developers.google.com/search/docs/crawling-indexing/google-common-crawlers"
+   },
+   {
+    "name": "Bingbot",
+    "company": "Microsoft",
+    "source": "https://www.bing.com/webmasters/help/which-crawlers-does-bing-use-8c184ec0",
+    "extra": "Microsoft's AI answers draw on Bing's index."
+   }
+  ],
+  "google_search_ai_control": {
+   "source": "https://developers.google.com/search/docs/fundamentals/gen-ai-controls",
+   "checked": "2026-12-18",
+   "say": "Whether Google uses a shop's pages for AI Overviews and AI Mode is set in Google Search Console, not in robots.txt, so it cannot be seen from outside."
+  }
+ },
+ "magento_1": {
+  "source": "https://helpx.adobe.com/security/products/magento/apsb20-41.html",
+  "checked": "2026-12-17",
+  "say": "Adobe ended support for Magento 1 (Open Source and Commerce) in June 2020. Its June 2020 security bulletin was the last one for these editions, so a Magento 1 shop has had no security fixes from Adobe since then."
+ },
+ "llms_txt": {
+  "source": "https://llmstxt.org/",
+  "checked": "2026-12-17",
+  "say": "llms.txt is a proposed file that lists a site's most useful pages for AI tools. No major AI company has said it uses the file to choose what to quote, so its absence is reported as information only."
+ },
+ "magento_cache_debug": {
+  "source": "https://experienceleague.adobe.com/en/docs/commerce-operations/configuration-guide/cache/varnish/config-varnish-final",
+  "source_modes": "https://experienceleague.adobe.com/en/docs/commerce-operations/configuration-guide/setup/application-modes",
+  "checked": "2026-12-17",
+  "say": "Adobe's guide says Magento's cache debug headers, such as X-Magento-Cache-Debug, are shown only in developer mode. Adobe says production mode is the one for a live shop, and that it performs better."
+ },
+ "wcag": {
+  "checked": "2026-12-18",
+  "note": "WCAG 2.2 success criteria quoted by the accessibility checks.",
+  "language_of_page": "https://www.w3.org/WAI/WCAG22/Understanding/language-of-page",
+  "non_text_content": "https://www.w3.org/WAI/WCAG22/Understanding/non-text-content",
+  "name_role_value": "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value",
+  "resize_text": "https://www.w3.org/WAI/WCAG22/Understanding/resize-text"
+ },
+ "product_data": {
+  "source": "https://developers.google.com/search/docs/appearance/structured-data/product",
+  "checked": "2026-12-18",
+  "say": "Google reads schema.org Product data, with offers giving price, currency and availability, to show products in its results."
+ },
+ "lighthouse_accessibility": {
+  "source": "https://developer.chrome.com/docs/lighthouse/accessibility/scoring",
+  "checked": "2026-12-18"
+ }
+}
