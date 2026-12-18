@@ -22,6 +22,7 @@ Standard library only.
 """
 import argparse
 import datetime
+import email.utils
 import glob
 import json
 import os
@@ -178,6 +179,40 @@ def model_check(model_text, data_dir=None):
 
 def lower_headers(h):
     return {str(k).lower(): str(v) for k, v in (h or {}).items()}
+
+
+CACHE_SAYS = ("x-magento-cache-debug", "x-litespeed-cache", "x-cache", "x-cache-status", "x-proxy-cache")
+
+
+def when(value):
+    try:
+        return email.utils.parsedate_to_datetime(value)
+    except (TypeError, ValueError, IndexError):
+        return None
+
+
+def page_cache_state(page):
+    """Whether the second visit got a stored copy of the page or one made afresh, from the shop's own answers.
+
+    A cache header that says hit or miss is taken at its word. Otherwise the Expires header is compared across the two
+    visits: Magento writes it when it makes the page, so a stored copy keeps the first visit's Expires while a page made
+    afresh moves on with the Date header. Returns (state, the evidence in words); state is stored, made afresh or None."""
+    first, second = lower_headers(page.get("headers")), lower_headers(page.get("second_visit_headers"))
+    for key in CACHE_SAYS:
+        said = second.get(key, "")
+        if re.search(r"\bmiss\b", said, re.I):
+            return "made afresh", "%s: %s on the second visit" % (key, said)
+        if re.search(r"\bhit\b", said, re.I):
+            return "stored", "%s: %s on the second visit" % (key, said)
+    e1, e2, d1, d2 = when(first.get("expires")), when(second.get("expires")), when(first.get("date")), when(second.get("date"))
+    if None in (e1, e2, d1, d2) or d2 <= d1:
+        return None, None
+    if e2 == e1:
+        return "stored", "the second visit's Expires header was the first visit's (%s), so the same stored copy came back" % second["expires"]
+    if abs((e2 - d2) - (e1 - d1)).total_seconds() <= 1:
+        return "made afresh", ("the Expires header moved on with the Date header between the visits (%s, then %s), so the page "
+                               "was made again" % (first["expires"], second["expires"]))
+    return None, None
 
 
 def max_age(cache_control):
@@ -351,11 +386,14 @@ def assess(look, speed_summaries, today, data_dir=None):
     if home:
         missing = [h for h in ("X-Content-Type-Options", "Referrer-Policy") if h.lower() not in hh]
         if missing:
+            wanted = {"X-Content-Type-Options": "X-Content-Type-Options: nosniff",
+                      "Referrer-Policy": "a Referrer-Policy such as strict-origin-when-cross-origin"}
             d.add("HDR-BASICS", "headers", "The shop does not send %s" % " or ".join(missing),
                   "verified", "low", "Small protections that cost nothing; their absence alone does not expose anything.",
                   "look.py pages.home.headers: no %s." % ", no ".join(missing),
-                  "X-Content-Type-Options: nosniff, and a Referrer-Policy such as strict-origin-when-cross-origin.",
-                  sec["sources"]["X-Content-Type-Options"], sec["checked"])
+                  "Good practice: %s.%s" % (" and ".join(wanted[h] for h in missing),
+                                            (" %s is described at %s." % (missing[1], sec["sources"][missing[1]])) if len(missing) > 1 else ""),
+                  sec["sources"][missing[0]], sec["checked"])
         csp = hh.get("content-security-policy", "")
         if "x-frame-options" not in hh and "frame-ancestors" not in csp:
             d.add("HDR-FRAMING", "headers", "Other sites could show the shop's pages inside their own",
@@ -391,19 +429,38 @@ def assess(look, speed_summaries, today, data_dir=None):
               "verified, inferred", "medium", "Developer mode is slower and shows more about how the shop is built.",
               "look.py: X-Magento-Cache-Debug header on the %s." % ", ".join(PAGE_NAMES.get(k, k) for k, _ in debug),
               m["say"], m["source"], m["checked"])
-    ttfb_good = rules["ttfb"]["seconds"]["good"]
-    slow = [(k, p["ttfb_second_s"]) for k, p in got.items() if k in PAGE_NAMES and isinstance(p.get("ttfb_second_s"), (int, float))
-            and p["ttfb_second_s"] > ttfb_good]
+    ttfb_good, ttfb_poor = rules["ttfb"]["seconds"]["good"], rules["ttfb"]["seconds"]["poor"]
+    slow = []
+    for k, p in got.items():
+        t1, t2 = p.get("ttfb_first_s"), p.get("ttfb_second_s")
+        if k not in PAGE_NAMES or not isinstance(t2, (int, float)) or t2 <= ttfb_good:
+            continue
+        state, how = page_cache_state(p)
+        # One slow reading after a quick one is more likely the network than the shop, unless the page was made afresh.
+        if (isinstance(t1, (int, float)) and t1 > ttfb_good) or state == "made afresh":
+            slow.append((k, t1, t2, state, how))
     if slow:
+        afresh = [x for x in slow if x[3] == "made afresh"]
+        stored = [x for x in slow if x[3] == "stored"]
+        bad = afresh or any(x[2] > ttfb_poor for x in slow)
         d.add("CACHE-SLOW", "caching", "Pages are slow to start arriving even on a second visit",
-              "verified, inferred", "medium",
-              "Slow first answers make every page slower; a working page cache usually answers far quicker.",
-              "look.py ttfb_second_s: %s (seconds to the first byte on the second visit, measured from where the check ran)." %
-              ", ".join("%s %.2f" % (PAGE_NAMES[k], t) for k, t in slow),
-              "Google's guide for time to first byte: %.1f seconds or less is good." % ttfb_good,
+              "verified, inferred", "medium" if bad else "low",
+              ("Slow first answers make every page slower, and the page cache does not seem to be answering." if afresh else
+               "Slow first answers make every page slower." if bad else
+               "Google rates these times as needing improvement, not poor, and nothing shows the page cache failing."),
+              "look.py ttfb_first_s and ttfb_second_s (seconds to the first byte, measured from where the check ran): %s." %
+              "; ".join("%s %s then %.2f%s" % (PAGE_NAMES[k], ("%.2f" % t1) if isinstance(t1, (int, float)) else "?", t2,
+                                                (" (%s)" % how) if how else "") for k, t1, t2, _s, how in slow),
+              "Google's guide for time to first byte: %.1f seconds or less is good, over %.1f seconds is poor." % (ttfb_good, ttfb_poor),
               rules["ttfb"]["source"], rules["ttfb"]["checked"],
-              say="Verified: the timings. Inferred: the page cache may not be answering. Distance from the shop adds time, "
-                  "so say where the check ran from if you know.")
+              say=" ".join(x for x in ("Verified: the timings%s. Inferred: what they mean for the page cache." % (
+                       " and what the shop's answers say about the stored copy" if (afresh or stored) else ""),
+                       "On the %s a stored copy came back and was still slow, so the time there is more likely the network, a "
+                       "service in front of the shop or the server itself than a cache that is off." % " and the ".join(
+                           PAGE_NAMES[x[0]] for x in stored) if stored else
+                       "Nothing in the answers says whether a stored copy came back, so say the cache may not be answering." if not afresh
+                       else "",
+                       "Distance from the shop adds time, so say where the check ran from if you know.") if x))
     unzipped = [k for k, p in got.items() if not p.get("content_encoding") and (p.get("html_kb") or 0) > 10]
     if unzipped:
         d.add("CACHE-NO-COMPRESSION", "caching", "Pages are sent without compression",
@@ -458,12 +515,13 @@ def assess(look, speed_summaries, today, data_dir=None):
             rated.append((rank[rate(v, g, p)], v, w, form, g, p, rate(v, g, p)))
         if not rated:
             continue
-        top = max(rated)
+        rated.sort(key=lambda x: (-x[0], -x[1]))
+        top = rated[0]
         if top[0] == 0:
             continue
         _rank, value, where_, _form, good_, poor_, r = top
-        worst = (where_, value)
-        shown = ("%.1f s" % (worst[1] / 1000.0)) if unit == "s" else ("%d ms" % worst[1] if unit == "ms" else "%.2f" % worst[1])
+        fmt = (lambda v: "%.1f s" % (v / 1000.0)) if unit == "s" else ((lambda v: "%d ms" % v) if unit == "ms" else (lambda v: "%.2f" % v))
+        shown = "; ".join("%s on %s, %s" % (fmt(x[1]), x[2], x[6]) for x in rated if x[0] > 0)
         names = {"LCP": "The main part of the page takes too long to appear",
                  "INP": "The page is slow to respond when visitors tap or click",
                  "CLS": "Parts of the page jump about while it loads"}
@@ -472,7 +530,7 @@ def assess(look, speed_summaries, today, data_dir=None):
               status, "medium" if r == "poor" else "low",
               ("Google rates it poor" if r == "poor" else "Google rates it as needing improvement") +
               ("; this is real visitors' data." if status == "verified" else "; this is from one simulated visit, not real visitors."),
-              "speed.py %s: %s%s on %s." % ("real_visitors" if status == "verified" else "lab", shown, lab_word, worst[0]),
+              "speed.py %s%s: %s." % ("real_visitors" if status == "verified" else "lab", lab_word, shown),
               (("Lighthouse's Total Blocking Time bands for a %s test visit: good at or below %d ms, poor above %d ms. "
                 "INP itself can only be measured from real visitors." % (_form or "phone", good_, poor_))
                if (status == "inferred" and key == "inp_ms") else
@@ -643,17 +701,22 @@ def assess(look, speed_summaries, today, data_dir=None):
               "verified", "low", "Blind visitors and search engines cannot tell what those pictures show.",
               "look.py images_without_alt: %s." % ", ".join("%s %d of %d" % (PAGE_NAMES[k], n, t) for k, n, t in alts),
               "WCAG 2.2 success criterion 1.1.1 (Non-text Content).", rules["wcag"]["non_text_content"], rules["wcag"]["checked"])
-    unl = [(k, p["form_fields_unlabelled"]) for k, p in got.items() if k in PAGE_NAMES and p.get("form_fields_unlabelled")]
+    unl = [(k, p["form_fields_unlabelled"], p.get("form_fields_placeholder_only") or 0) for k, p in got.items()
+           if k in PAGE_NAMES and p.get("form_fields_unlabelled")]
     if unl:
-        d.add("ACC-LABELS", "accessibility", "Some form fields have no label",
-              "verified", "low", "Screen reader users cannot tell what to type, for example in the search box.",
-              "look.py form_fields_unlabelled: %s." % ", ".join("%s %d" % (PAGE_NAMES[k], n) for k, n in unl),
-              "WCAG 2.2 success criterion 4.1.2 (Name, Role, Value).", rules["wcag"]["name_role_value"], rules["wcag"]["checked"])
-    if weak_access:
-        d.add("ACC-LIGHTHOUSE", "accessibility", "Lighthouse found accessibility problems",
-              "verified", "low", "Each makes the shop harder to use for some visitors; none stops orders by itself.",
-              "speed.py failing_audits (accessibility): %s." % ", ".join(t for _i, t in weak_access[:8]),
-              "Lighthouse's accessibility audits, which follow WCAG.", rules["lighthouse_accessibility"]["source"], rules["lighthouse_accessibility"]["checked"])
+        only_placeholder = all(n == ph for _k, n, ph in unl)
+        d.add("ACC-LABELS", "accessibility",
+              "Form fields are named only by their placeholder text" if only_placeholder else "Some form fields have no label",
+              "verified", "low",
+              "A placeholder gives screen readers a name, but it disappears as soon as someone starts typing." if only_placeholder
+              else "Screen reader users cannot tell what to type, for example in the search box.",
+              "look.py form_fields_unlabelled: %s." % ", ".join(
+                  "%s %d%s" % (PAGE_NAMES[k], n, (", %d of them with a placeholder" % ph) if ph else "") for k, n, ph in unl),
+              ("Good practice: a label that stays visible while someone types. WCAG 2.2 success criterion 4.1.2 (Name, Role, "
+               "Value) asks only for a name, which a placeholder gives.") if only_placeholder else
+              "WCAG 2.2 success criterion 4.1.2 (Name, Role, Value).", rules["wcag"]["name_role_value"], rules["wcag"]["checked"],
+              say="Fields hidden from view and labels wrapped round a field are already allowed for. Lighthouse's label audit "
+                  "accepts a placeholder as a name, so it may pass where this count does not." if only_placeholder else None)
     zoom = [(k, p["viewport"]) for k, p in got.items() if p.get("viewport") and re.search(
         r"user-scalable\s*=\s*(no|0)|maximum-scale\s*=\s*1(\.0+)?\b", p["viewport"], re.I)]
     if zoom:
@@ -661,6 +724,19 @@ def assess(look, speed_summaries, today, data_dir=None):
               "verified", "low", "People with poor sight cannot enlarge the text.",
               "look.py viewport: %s '%s'." % (PAGE_NAMES.get(zoom[0][0], zoom[0][0]), zoom[0][1]),
               "WCAG 2.2 success criterion 1.4.4 (Resize Text).", rules["wcag"]["resize_text"], rules["wcag"]["checked"])
+    # Lighthouse audits that a finding of its own already covers are left out, so the report does not say them twice.
+    own = {"image-alt": "ACC-ALT", "label": "ACC-LABELS", "html-has-lang": "ACC-LANG", "html-lang-valid": "ACC-LANG",
+           "meta-viewport": "ACC-ZOOM"}
+    drafted = {x["id"] for x in d.items}
+    left_out = sorted({"%s (%s)" % (i, own[i]) for i, _t in weak_access if own.get(i) in drafted})
+    weak_access = [(i, t) for i, t in weak_access if own.get(i) not in drafted]
+    if weak_access:
+        d.add("ACC-LIGHTHOUSE", "accessibility", "Lighthouse found accessibility problems",
+              "verified", "low", "Each makes the shop harder to use for some visitors; none stops orders by itself.",
+              "speed.py failing_audits (accessibility): %s." % ", ".join("%s (%s)" % (t, i) for i, t in weak_access[:10]),
+              "Lighthouse's accessibility audits, which follow WCAG.", rules["lighthouse_accessibility"]["source"],
+              rules["lighthouse_accessibility"]["checked"],
+              say=("Left out because a finding of their own covers them: %s." % ", ".join(left_out)) if left_out else None)
 
     # ---------------------------------------------------------------- mobile
     noview = [PAGE_NAMES.get(k, k) for k, p in got.items() if k in PAGE_NAMES and not p.get("viewport")]

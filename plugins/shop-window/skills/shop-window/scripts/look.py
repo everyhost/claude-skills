@@ -39,7 +39,7 @@ import urllib.robotparser
 import zlib
 from html.parser import HTMLParser
 
-VERSION = "1.0.3"
+VERSION = "1.0.4"
 UA_NAME = "ShopWindow"
 UA = "Mozilla/5.0 (compatible; %s/%s; +https://github.com/everyhost/claude-skills)" % (UA_NAME, VERSION)
 MAX_REQUESTS = 24
@@ -92,6 +92,17 @@ MAGENTO_COOKIES = {"mage-cache-storage", "mage-cache-sessid", "form_key", "priva
 
 class BudgetSpent(Exception):
     pass
+
+
+def hget(headers, name):
+    """A header's value whatever capitals the shop used for its name (header names are not case-sensitive)."""
+    if not headers:
+        return None
+    want = name.lower()
+    for k, v in headers.items():
+        if k.lower() == want:
+            return v
+    return None
 
 
 class NotMagento(Exception):
@@ -184,7 +195,7 @@ def fetch(budget, url, purpose, follow=True, limit=MAX_BODY, accept="text/html,a
 
 def finish(chain):
     last = dict(chain[-1])
-    last["redirects"] = [{"url": c["url"], "status": c["status"], "location": c["headers"].get("Location")} for c in chain[:-1]]
+    last["redirects"] = [{"url": c["url"], "status": c["status"], "location": hget(c["headers"], "Location")} for c in chain[:-1]]
     return last
 
 
@@ -244,7 +255,7 @@ class Page(HTMLParser):
         self.comments, self.inline_js, self.inline_js_bytes, self.mixed = [], [], 0, []
         self.class_stack, self.product_links, self.nav_links, self.in_nav = [], [], [], 0
         self.body_classes, self.micro_types, self.micro_props, self.hidden_depth = [], set(), set(), 0
-        self.hidden_text = []
+        self.hidden_text, self.label_depth = [], 0
 
     def handle_starttag(self, tag, attrs):
         d = {k.lower(): (v or "") for k, v in attrs}
@@ -280,11 +291,17 @@ class Page(HTMLParser):
             self.check_mixed(d.get("src", ""), "image")
         elif tag in ("input", "select", "textarea"):
             typ = d.get("type", "text").lower() if tag == "input" else tag
-            if typ not in ("hidden", "submit", "button", "image", "reset"):
-                self.inputs.append({"id": d.get("id"), "type": typ,
-                                    "labelled": bool(d.get("aria-label") or d.get("aria-labelledby") or d.get("title"))})
-        elif tag == "label" and d.get("for"):
-            self.labels_for.add(d.get("for"))
+            unseen = (self.skip or self.hidden_depth or "hidden" in d or d.get("aria-hidden") == "true"
+                      or any(re.search(r"(^|\s)(no-display|d-none|hidden|is-hidden)(\s|$)", c) for c, _h in self.class_stack)
+                      or re.search(r"display\s*:\s*none|visibility\s*:\s*hidden", d.get("style", ""), re.I))
+            if typ not in ("hidden", "submit", "button", "image", "reset") and not unseen:
+                self.inputs.append({"id": d.get("id"), "type": typ, "placeholder": bool(d.get("placeholder", "").strip()),
+                                    "labelled": bool(self.label_depth or d.get("aria-label") or d.get("aria-labelledby")
+                                                     or d.get("title"))})
+        elif tag == "label":
+            if d.get("for"):
+                self.labels_for.add(d.get("for"))
+            self.label_depth += 1
         elif tag == "h1":
             self.in_h1, self.h1_buf = True, []
         elif tag == "nav":
@@ -323,6 +340,10 @@ class Page(HTMLParser):
             self.cur_script = None
         elif tag == "nav" and self.in_nav:
             self.in_nav -= 1
+        elif tag == "label" and self.label_depth:
+            self.label_depth -= 1
+        elif tag == "form":
+            self.label_depth = 0   # an unclosed label never runs past its form
         if tag in self.SKIP and self.skip:
             self.skip -= 1
         if tag not in self.VOID and self.class_stack:
@@ -401,7 +422,7 @@ def read_page(res, base):
         res["parse_note"] = "part of the page could not be read (%s)" % type(e).__name__
     jl_types, jl_product, jl_errors = jsonld_facts(p.jsonld)
     canon = next((l["href"] for l in p.links if "canonical" in l["rel"].split()), None)
-    labelled = sum(1 for i in p.inputs if i["labelled"] or (i["id"] and i["id"] in p.labels_for))
+    unlabelled = [i for i in p.inputs if not (i["labelled"] or (i["id"] and i["id"] in p.labels_for))]
     imgs = [i for i in p.images if not i["decorative"]]
     script_hosts = sorted({host_of(urllib.parse.urljoin(base, s)) for s in p.scripts} - {host_of(base), ""})
     micro_product = None
@@ -418,7 +439,7 @@ def read_page(res, base):
         "meta_description": p.meta.get("description") or None,
         "meta_robots": p.meta.get("robots") or None,
         "googlebot_meta": p.meta.get("googlebot") or None,
-        "x_robots_tag": res["headers"].get("X-Robots-Tag"),
+        "x_robots_tag": hget(res["headers"], "X-Robots-Tag"),
         "viewport": p.meta.get("viewport"),
         "generator": p.meta.get("generator") or None,
         "open_graph": bool(p.meta.get("og:title")),
@@ -431,7 +452,8 @@ def read_page(res, base):
                             "microdata_types": sorted(p.micro_types)[:20], "microdata_product": micro_product},
         "images": len(imgs), "images_without_alt": sum(1 for i in imgs if i["alt"] is None),
         "images_empty_alt": sum(1 for i in imgs if i["alt"] == ""),
-        "form_fields": len(p.inputs), "form_fields_unlabelled": len(p.inputs) - labelled,
+        "form_fields": len(p.inputs), "form_fields_unlabelled": len(unlabelled),
+        "form_fields_placeholder_only": sum(1 for i in unlabelled if i["placeholder"]),
         "scripts": len(p.scripts), "stylesheets": len(p.styles), "inline_script_kb": round(p.inline_js_bytes / 1024, 1),
         "third_party_script_hosts": script_hosts[:30],
         "mixed_content": p.mixed[:20],
@@ -660,7 +682,16 @@ def main():
             out["platform_check"] = {"platform": first["platform"], "from": "the home page",
                                      "other_platform_signs": first["other_platform_signs"]}
             if first["platform"] == "other":
-                raise NotMagento(" and ".join(first["other_platform_signs"]))
+                # The home page alone can mislead: a WordPress front page can sit in front of a Magento shop.
+                # Look at the first page in the menu before stopping.
+                cu = pick(h.get("_nav", []) + h.get("_all", []), h["final_url"], {h["final_url"]}, rp)
+                second = visit("menu", cu) if cu else None
+                if second is not None and second.get("status") == 200:
+                    first = recognise([h, second], cookies, headers_seen)
+                    out["platform_check"] = {"platform": first["platform"], "from": "the home page and the first page in its menu",
+                                             "other_platform_signs": first["other_platform_signs"]}
+                if first["platform"] == "other":
+                    raise NotMagento(" and ".join(first["other_platform_signs"]), out["platform_check"]["from"])
             for u in named:
                 n = len([k for k in pages if k.startswith("named")]) + 1
                 r = visit("named%d" % n, u)
@@ -668,9 +699,11 @@ def main():
                 if k and k not in pages:
                     pages[k] = r
             if "category" not in pages:
-                cu = pick(h.get("_nav", []) + h.get("_all", []), h["final_url"], {h["final_url"]}, rp)
-                if cu:
-                    r = visit("menu", cu)
+                r = pages.get("menu")   # already opened by the Magento check above, if it needed a second page
+                if r is None:
+                    cu = pick(h.get("_nav", []) + h.get("_all", []), h["final_url"], {h["final_url"]}, rp)
+                    r = visit("menu", cu) if cu else None
+                if r is not None:
                     k = page_kind(r) if r.get("status") == 200 else None
                     if k == "category":
                         # It is a category page after all: file it under that name only.
@@ -683,15 +716,21 @@ def main():
                         r["kind_note"] = ("The first page in the menu. It shows no sign of being a category page "
                                           "(no category body class, no list of products), so it is not called one.")
             if "product" not in pages:
-                src = pages.get("category") or pages.get("menu") or h
-                pu2 = pick(src.get("_products", []), src["final_url"], {h["final_url"]}, rp)
-                if pu2:
-                    visit("product", pu2)
+                # A category page can list sub-categories rather than products, so fall back to the menu page and the
+                # home page's own product links.
+                seen = {v.get("final_url") for v in pages.values() if isinstance(v, dict)}
+                for src in (pages.get("category"), pages.get("menu"), h):
+                    if not src or src.get("status") != 200:
+                        continue
+                    pu2 = pick(src.get("_products", []), src["final_url"], seen, rp)
+                    if pu2:
+                        visit("product", pu2)
+                        break
             if rp is not None and ("category" not in pages or "product" not in pages):
                 out["robots_note"] = "Pages that robots.txt asks robots to keep out of were not picked."
         plain = "http://" + pu.netloc.lower() + "/"
         r = fetch(budget, plain, "plain http address (does it move to https?)", follow=False, limit=4096)
-        out["plain_http"] = {"url": plain, "status": r["status"], "location": r["headers"].get("Location"), "error": r["error"]}
+        out["plain_http"] = {"url": plain, "status": r["status"], "location": hget(r["headers"], "Location"), "error": r["error"]}
         sm_url = robots["sitemaps"][0] if robots.get("sitemaps") else urllib.parse.urljoin(home, "/sitemap.xml")
         if same_site(home, sm_url) and allowed_path(sm_url):
             sm = fetch(budget, sm_url, "sitemap (the shop's published list of pages)", accept="application/xml,text/xml,*/*;q=0.5")
@@ -714,8 +753,8 @@ def main():
         style = next((u for u in files if "/static/" in u), None) or (files[0] if files else None)
         if style:
             st = fetch(budget, style, "one static file (how long may browsers keep it?)", limit=1024, accept="text/css,*/*;q=0.1")
-            out["static_file"] = {"url": style, "status": st["status"], "cache_control": st["headers"].get("Cache-Control"),
-                                  "expires": st["headers"].get("Expires"), "content_encoding": st["encoding"],
+            out["static_file"] = {"url": style, "status": st["status"], "cache_control": hget(st["headers"], "Cache-Control"),
+                                  "expires": hget(st["headers"], "Expires"), "content_encoding": st["encoding"],
                                   "same_site": same_site(home, style)}
         elif home_page.get("status") == 200:
             out["static_file"] = {"url": None, "note": "The home page names no stylesheet or script file on the shop's own site, "
@@ -723,9 +762,10 @@ def main():
     except BudgetSpent:
         out["budget_note"] = "Stopped at the request limit (%d)." % MAX_REQUESTS
     except NotMagento as other:
-        out["stopped"] = ("The home page shows signs of %s and none of Magento. Shop Window is for Magento shops only "
-                          "(Magento Open Source, Adobe Commerce or Mage-OS), so it stopped after the home page and asked "
-                          "for nothing else." % other)
+        signs, where = other.args[0], other.args[1] if len(other.args) > 1 else "the home page"
+        out["stopped"] = ("%s show%s signs of %s and none of Magento. Shop Window is for Magento shops only "
+                          "(Magento Open Source, Adobe Commerce or Mage-OS), so it stopped there and asked for nothing else."
+                          % (where[0].upper() + where[1:], "s" if where == "the home page" else "", signs))
     out.setdefault("blocked", None)
     out["skipped"] = skipped
     out["tls"] = tls_facts(pu.hostname, pu.port or 443) if pu.scheme == "https" else {"valid": None, "error": "the address is not https"}

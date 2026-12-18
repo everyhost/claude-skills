@@ -40,7 +40,7 @@ Read the `say` lines and act on them. The result also carries `for_the_report`: 
 Some environments can start separate helpers (often called sub-agents) and some cannot.
 
 - **If this skill came packaged with role helpers** (a collector, a diagnostician and a reviewer), use them: the collector for steps 3 and 4 of the hub, the reviewer for step 7. Each carries its own model setting, which follows the family rather than a version, so it moves to newer versions without any change here.
-- **If you can start a plain helper but no role helpers are installed**, the review in step 7 is the one place a helper earns its cost. Give it the draft, the script outputs and `references/review.md`, and nothing of your own reasoning.
+- **If you can start a plain helper but no role helpers are installed**, the review in step 7 is the one place a helper earns its cost. Give it the draft, the script outputs, `references/review.md`, `references/report-format.md`, the topic guides and `data/storefront-rules.json`, and nothing of your own reasoning.
 - **If you cannot start helpers**, do every step yourself. Nothing in the skill depends on them.
 
 Give every helper the full path of this skill's folder, the shop's address and the scratch folder, because it starts with no knowledge of any of them. A helper never gets more access than you have, never fetches more than look.py does, and follows the same promises as the hub.

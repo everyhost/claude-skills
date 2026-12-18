@@ -641,7 +641,7 @@ def check(text, references=None, look_file=None):
         for slot in re.finditer(r"(?<![A-Za-z0-9_-])[A-Z]{3,}(?:-[A-Z]{3,})+(?![A-Za-z0-9_-])", bare):
             worth_a_look("unexplained-capitals", "%s, line %d" % (report.part_of(number), number),
                          "'%s' looks like a slot that was never filled, or a finding ID that no guide names." % slot.group(0))
-        for slot in re.finditer(r"(?<![A-Za-z0-9_-])[A-Z][A-Z0-9]+(?:_[A-Z0-9]+){2,}(?![A-Za-z0-9_-])", bare):
+        for slot in re.finditer(r"(?<![A-Za-z0-9_-])[A-Z][A-Z0-9]+(?:_[A-Z0-9]{2,})+(?![A-Za-z0-9_-])", bare):
             worth_a_look("unexplained-capitals", "%s, line %d" % (report.part_of(number), number),
                          "'%s' looks like a marker that was never replaced. If it is a name quoted from the shop, put it in code marks." % slot.group(0))
         for pattern, meaning in OUTSIDE_POINTERS:

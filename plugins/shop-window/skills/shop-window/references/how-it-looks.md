@@ -4,11 +4,11 @@ Shop Window sees a shop the way a visitor's browser does, and no further. This p
 
 ## What is fetched
 
-`scripts/look.py` makes at most 24 requests, at least one second apart, with its own honest name in the user agent (`ShopWindow/1.0.3`, with a link to the project):
+`scripts/look.py` makes at most 24 requests, at least one second apart, with its own honest name in the user agent (`ShopWindow/1.0.4`, with a link to the project):
 
 1. `robots.txt`, first, so that the shop's own rules are known before any other page is picked. look.json keeps its User-agent, Allow, Disallow and Crawl-delay lines (`robots_txt.rule_lines`), so a finding can quote the exact rule.
-2. The home page, twice. The second visit shows whether the page cache answers. The home page is also where Magento is confirmed first: if it shows another platform's signs (Shopify, WooCommerce, BigCommerce, PrestaShop, Wix, Squarespace) and none of Magento's, look.py stops here and asks for nothing else.
-3. The first page in the shop's menu and one product page, twice each, picked from the home page's own links. The menu page is called a category page only if it shows a category's signs (Magento's category body class or a list of products); otherwise look.json files it under `menu`. If no product page can be found, look.json says so and the product checks are not made. A page that robots.txt asks robots to keep out of is never picked.
+2. The home page, twice. The second visit shows whether the page cache answers. The home page is also where Magento is confirmed first: if it shows another platform's signs (Shopify, WooCommerce, BigCommerce, PrestaShop, Wix, Squarespace) and none of Magento's, look.py also opens the first page in the shop's menu, because a separate front page (a WordPress site, say) can sit in front of a Magento shop. If that page shows no Magento either, look.py stops there and asks for nothing else.
+3. The first page in the shop's menu and one product page, twice each, picked from the home page's own links. The menu page is called a category page only if it shows a category's signs (Magento's category body class or a list of products); otherwise look.json files it under `menu`. The product page is picked from the category page's products, then the menu page's, then the home page's, so a menu page that lists only sub-categories does not leave the check without one. If no product page can be found, look.json says so and the product checks are not made. A page that robots.txt asks robots to keep out of is never picked.
 4. Up to three more pages the person names with `--page`.
 5. The plain http address, once, without following it, to see whether it moves visitors to https.
 6. The sitemap named in robots.txt, or `/sitemap.xml`.
@@ -17,7 +17,7 @@ Shop Window sees a shop the way a visitor's browser does, and no further. This p
 
 Redirects are followed only on the same site, and each one counts towards the limit.
 
-`scripts/speed.py` opens the home page and a product page in Chrome through Lighthouse, the way a first-time visitor would, loading what the page itself asks for. With the person's agreement it asks Google's PageSpeed Insights to do the same, which sends the page's public address to Google.
+`scripts/speed.py` opens the home page and a product page in Chrome through Lighthouse, the way a first-time visitor would, loading what the page itself asks for: its pictures, scripts and styles, and anything they call from other sites. Run as the hub shows, that is six loads of the home page (three phone, three desktop) and three of the product page (phone), so tell the person about them as well as look.py's requests. speed.py then cuts the whole-page pictures into screen-high pieces with Chrome on this computer, from the saved pictures alone: nothing more is fetched for them. With the person's agreement it asks Google's PageSpeed Insights to do the same, which sends the page's public address to Google.
 
 ## What is never fetched
 

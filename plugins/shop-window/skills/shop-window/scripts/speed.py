@@ -18,15 +18,21 @@ Real-visitor figures are only ever read from PageSpeed Insights. With
 
 Writes only in --out: <name>-<form>.summary.json, the full Lighthouse report as
 <name>-<form>.lighthouse.json, and the pictures Lighthouse took with proper phone or
-desktop emulation: <name>-<form>-first-screen.jpg (what shows before scrolling) and
-<name>-<form>-whole-page.webp (the whole page, if Lighthouse made one). Prints the
-summaries as JSON. Never changes the page.
+desktop emulation: <name>-<form>-first-screen.jpg (what shows before scrolling),
+<name>-<form>-whole-page.webp (the whole page, if Lighthouse made one) and that whole
+page cut into screen-high pieces, <name>-<form>-piece-01.png and on. The pieces are cut
+by Chrome on this computer from the saved picture alone: nothing is fetched for them.
+Each summary also says what made the page slow (slow_parts), so the full Lighthouse
+report rarely needs opening. Prints the summaries as JSON. Never changes the page.
 Standard library only, plus Lighthouse if it is installed (never installed by this script).
 """
 import argparse
 import base64
+import concurrent.futures
+import html
 import json
 import os
+import pathlib
 import shutil
 import statistics
 import subprocess
@@ -38,6 +44,7 @@ import urllib.parse
 import urllib.request
 
 CATS = ["performance", "accessibility", "best-practices", "seo"]
+WHOLE_PAGE_LIMIT = 16383          # the tallest picture Lighthouse can save (the WebP limit); taller pages are cut short
 PSI = "https://www.googleapis.com/pagespeedonline/v5/runPagespeed"
 BROWSERS = [
     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
@@ -137,6 +144,109 @@ def own_protocols(audits, page_url):
     return counts or None
 
 
+def items(audits, key):
+    return ((audits.get(key) or {}).get("details") or {}).get("items") or []
+
+
+def nested(audits, key):
+    """Every table row and node inside an audit's details, including Lighthouse 13's lists of tables."""
+    out = []
+    for item in items(audits, key):
+        if isinstance(item, dict) and item.get("type") in ("table", "list"):
+            out.extend(x for x in (item.get("items") or []) if isinstance(x, dict))
+        elif isinstance(item, dict):
+            out.append(item)
+    return out
+
+
+def node(n):
+    if not isinstance(n, dict) or n.get("type") != "node":
+        return None
+    return {"selector": (n.get("selector") or "")[:200], "label": (n.get("nodeLabel") or "")[:120],
+            "html": (n.get("snippet") or "")[:240]}
+
+
+def short(url):
+    return url if len(url or "") <= 160 else url[:157] + "..."
+
+
+def kb(n):
+    return round((n or 0) / 1024)
+
+
+def slow_parts(lhr, page_url):
+    """What made the page slow, from the Lighthouse report: the main element and how its time was spent, what blocked
+    the first view, the biggest files, the pictures that could be smaller, what moved, and outside services' share.
+    Reads Lighthouse 13's insights and the older audits that held the same facts."""
+    a = lhr.get("audits") or {}
+    host = (urllib.parse.urlsplit(lhr.get("finalDisplayedUrl") or lhr.get("finalUrl") or page_url).hostname or "").lower()
+    out = {}
+    lcp = None
+    for key in ("lcp-breakdown-insight", "lcp-discovery-insight", "largest-contentful-paint-element"):
+        for row in nested(a, key) + items(a, key):
+            lcp = lcp or node(row if row.get("type") == "node" else row.get("node"))
+    if lcp:
+        out["main_element"] = lcp
+    parts = {}
+    for row in nested(a, "lcp-breakdown-insight"):
+        if row.get("label") and isinstance(row.get("duration"), (int, float)):
+            parts[row["label"]] = round(row["duration"])
+    for row in nested(a, "largest-contentful-paint-element"):
+        if row.get("phase") and isinstance(row.get("timing"), (int, float)):
+            parts[row["phase"]] = round(row["timing"])
+    if parts:
+        out["main_element_time_ms"] = parts
+    checks = {}
+    for item in items(a, "lcp-discovery-insight"):
+        if isinstance(item, dict) and item.get("type") == "checklist":
+            checks = {v.get("label"): v.get("value") for v in (item.get("items") or {}).values() if isinstance(v, dict)}
+    if "lcp-lazy-loaded" in a and a["lcp-lazy-loaded"].get("score") is not None:
+        checks["The main picture is not lazy-loaded"] = a["lcp-lazy-loaded"]["score"] == 1
+    if checks:
+        out["main_element_checks"] = checks
+    blocking = [{"url": short(r.get("url")), "kb": kb(r.get("totalBytes")), "delay_ms": round(r.get("wastedMs") or 0)}
+                for r in (items(a, "render-blocking-insight") or items(a, "render-blocking-resources")) if r.get("url")]
+    if blocking:
+        out["blocking_the_first_view"] = blocking[:6]
+    reqs = [r for r in items(a, "network-requests") if r.get("url")]
+    reqs.sort(key=lambda r: -(r.get("transferSize") or 0))
+    if reqs:
+        out["biggest_files"] = [{"url": short(r["url"]), "type": r.get("resourceType"), "kb": kb(r.get("transferSize")),
+                                 "from_the_shop": (urllib.parse.urlsplit(r["url"]).hostname or "").lower() == host}
+                                for r in reqs[:8]]
+    pics = []
+    for key in ("image-delivery-insight", "uses-responsive-images", "modern-image-formats", "offscreen-images",
+                "uses-optimized-images"):
+        for r in items(a, key):
+            if not r.get("url") or any(p["url"] == short(r["url"]) for p in pics):
+                continue
+            why = [x.get("reason") for x in ((r.get("subItems") or {}).get("items") or []) if x.get("reason")]
+            pics.append({"url": short(r["url"]), "kb": kb(r.get("totalBytes")), "could_save_kb": kb(r.get("wastedBytes")),
+                         "why": why[:3] or [(a.get(key) or {}).get("title")], "element": node(r.get("node"))})
+    if pics:
+        pics.sort(key=lambda p: -p["could_save_kb"])
+        out["pictures_that_could_be_smaller"] = pics[:6]
+    moved = [{"element": node(r.get("node")), "score": round(r.get("score") or 0, 4)}
+             for r in items(a, "layout-shifts") if node(r.get("node"))]
+    if not moved:
+        moved = [{"element": node(r.get("node")), "score": round(r.get("score") or 0, 4)}
+                 for r in items(a, "layout-shift-elements") if node(r.get("node"))]
+    if moved:
+        moved.sort(key=lambda m: -m["score"])
+        out["what_moved"] = moved[:5]
+    third = [{"service": r.get("entity") if isinstance(r.get("entity"), str) else (r.get("entity") or {}).get("text"),
+              "kb": kb(r.get("transferSize")), "main_thread_ms": round(r.get("mainThreadTime") or r.get("blockingTime") or 0)}
+             for r in (items(a, "third-parties-insight") or items(a, "third-party-summary"))]
+    third = [t for t in third if t["service"]]
+    if third:
+        third.sort(key=lambda t: -t["kb"])
+        out["outside_services"] = third[:6]
+    js = (a.get("bootup-time") or {}).get("numericValue")
+    if js is not None:
+        out["javascript_work_ms"] = round(js)
+    return out
+
+
 def summarise(lhr, url, form, source):
     a = lhr["audits"]
     num = lambda k: (a.get(k) or {}).get("numericValue")
@@ -168,6 +278,7 @@ def summarise(lhr, url, form, source):
                         if (a.get("meta-viewport") or a.get("viewport")) else None),
         "emulation": (lhr.get("configSettings") or {}).get("screenEmulation"),
         "failing_audits": failing[:40],
+        "slow_parts": slow_parts(lhr, url),
         "note": "Lab figures come from one simulated visit on this computer or Google's. INP needs real visitors, so the lab "
                 "uses Total Blocking Time (tbt_ms) in its place.",
     }
@@ -193,6 +304,61 @@ def save_pictures(lhr, out, name, form):
         except (OSError, ValueError):
             continue
     return made
+
+
+def cut_into_pieces(picture, width, height, screen_height, browser, prefix, workers=4):
+    """Cut a saved whole-page picture into screen-high pieces with Chrome on this computer.
+
+    Each piece is a local page that shows the picture moved up by the piece's offset, photographed at the screen's size.
+    Chrome is started with a new, empty profile and every web address blocked, so it opens nothing but the saved
+    picture. Returns the pieces in order, with the part of the page each one covers."""
+    folder = os.path.dirname(os.path.abspath(picture))
+    tops = list(range(0, height, screen_height))
+
+    def one(i, top):
+        tall = min(screen_height, height - top)
+        shot = "%s-piece-%02d.png" % (prefix, i + 1)
+        # The page that shows the piece, and Chrome's profile, live in a temporary folder that is removed afterwards.
+        with tempfile.TemporaryDirectory(prefix="shop-window-pieces.") as work:
+            page = os.path.join(work, "piece.html")
+            with open(os.path.join(work, "piece.html"), "w", encoding="utf-8") as f:
+                f.write('<!doctype html><html><head><style>html,body{margin:0;padding:0;overflow:hidden;background:#fff}'
+                        'img{position:absolute;left:0;top:-%dpx;width:%dpx;height:%dpx;display:block}</style></head>'
+                        '<body><img src="%s" alt=""></body></html>' % (top, width, height,
+                                                                      html.escape(pathlib.Path(picture).resolve().as_uri())))
+            subprocess.run([browser, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--force-device-scale-factor=1",
+                            "--no-first-run", "--no-default-browser-check", "--disable-extensions",
+                            "--host-resolver-rules=MAP * ~NOTFOUND", "--user-data-dir=" + os.path.join(work, "profile"),
+                            "--window-size=%d,%d" % (width, tall), "--screenshot=" + shot,
+                            pathlib.Path(page).resolve().as_uri()],
+                           check=True, timeout=60, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return {"path": shot, "from_px": top, "to_px": top + tall} if os.path.isfile(shot) else None
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+        done = list(pool.map(lambda pair: one(*pair), enumerate(tops)))
+    return [p for p in done if p]
+
+
+def picture_pieces(lhr, pictures, browser, out, name, form):
+    """The whole-page picture's size, whether the page was taller than Lighthouse could picture, and the pieces."""
+    shot = (lhr.get("fullPageScreenshot") or {}).get("screenshot") or {}
+    width, height = shot.get("width"), shot.get("height")
+    if not pictures.get("whole_page") or not isinstance(width, int) or not isinstance(height, int):
+        return {}
+    screen = ((lhr.get("configSettings") or {}).get("screenEmulation") or {}).get("height") or (823 if form == "mobile" else 940)
+    info = {"whole_page_size": {"width": width, "height": height, "cut_short": height >= WHOLE_PAGE_LIMIT}}
+    if info["whole_page_size"]["cut_short"]:
+        info["whole_page_note"] = ("The page is taller than the %d pixels Lighthouse can picture, so the end of the page "
+                                   "is not in the picture." % WHOLE_PAGE_LIMIT)
+    if not browser:
+        info["pieces_note"] = "No Chrome was found here, so the whole-page picture was not cut into pieces."
+        return info
+    try:
+        info["pieces"] = cut_into_pieces(pictures["whole_page"], width, height, int(screen), browser,
+                                         os.path.join(out, "%s-%s" % (name, form)))
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError) as e:
+        info["pieces_note"] = "The whole-page picture could not be cut into pieces here (%s)." % type(e).__name__
+    return info
 
 
 def main():
@@ -252,6 +418,7 @@ def main():
             s = summarise(lhr, a.url, form, source)
             s["performance_all_runs"] = in_order
             s["pictures"] = save_pictures(lhr, a.out, a.name, form)
+            s["pictures"].update(picture_pieces(lhr, s["pictures"], browser, a.out, a.name, form))
         if psi and "error" not in psi:
             s["real_visitors"] = field(psi.get("loadingExperience"), "this page") or field(psi.get("originLoadingExperience"), "the whole site")
             if s["real_visitors"] is None:

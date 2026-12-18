@@ -4,7 +4,7 @@ Before the person sees a report, it is read once more by someone whose job is to
 
 ## Who does it
 
-- **Where a separate helper can be started** (see `model-selection.md`): hand the draft report, the look.py output, the rules.py output and the speed.py summaries to a reviewer that has not seen your reasoning. Give it this file. Do not tell it what you think is right.
+- **Where a separate helper can be started** (see `model-selection.md`): hand the draft report, the look.py output, the rules.py output and the speed.py summaries to a reviewer that has not seen your reasoning. Give it this file, `report-format.md`, the topic guides in `topics/` and `data/storefront-rules.json` too: it needs them to check the shape, the judgements and the thresholds. Say where the full Lighthouse reports are, in case a figure needs looking up. Do not tell it what you think is right.
 - **Where it cannot:** do the review yourself as a separate pass. Re-read the draft from the top as if someone else wrote it, with the checklist beside you.
 
 Either way, the starting answer is **"needs work"**. The report earns "ready" by passing every line below.
@@ -60,8 +60,8 @@ A short list, one line per problem: the finding or section, what is wrong, what 
 - **Needs work** (any problem above remains), or
 - **Ready** (every line passes).
 
-The author fixes each point and the review is repeated on the changed parts. Two rounds is normal. If a point cannot be fixed because the evidence is not there, the finding is downgraded to Inferred or Unavailable, or removed. It is never left in on the author's say-so.
+The author fixes each point and the review is repeated on the changed parts. Two or three rounds is common, and a first round on a large shop can take several minutes. If a point cannot be fixed because the evidence is not there, the finding is downgraded to Inferred or Unavailable, or removed. It is never left in on the author's say-so.
 
-Record in part 7 of the report that the review was done, by what (a separate helper or a second pass), and how many rounds it took. Write that record in its finished form, in a sentence or two.
+Record in part 7 of the report that the review was done, by what (a separate helper or a second pass), and how many rounds it took. The record can only be written once the review is over, so give the reviewer the draft with a short stand-in line there and ask it to skip that line. Then write the record in its finished form, in a sentence or two, before running `scripts/report_check.py`.
 
 The review is finished before any report file is saved. What is saved, and what is given in the conversation, is the text that passed.

@@ -92,7 +92,8 @@ carries the same doubt.>
 | Area | Checked? | How | Notes |
 <One row per topic, plus rows for the things the public pages cannot show.
 Use "Yes", "Partly" or "No". Say why for "Partly" and "No". Name the pages looked at
-and the number of requests made.>
+and the number of requests look.py made. Say too how many times the speed test loaded
+each page (Lighthouse's runs), since each load also fetches the page's pictures and scripts.>
 
 ## 3. What the shop runs on
 <Platform, front end and any edition signs, with how sure each is. The caching layers
@@ -117,7 +118,9 @@ if there are no connections: write "No connections to report.">
 address, and `<scratch>` in place of the scratch folder's path. Leave out report_check.py, which checks the report
 rather than the shop. The pages looked at. The note on the model from
 the model check. The review record, in one or two finished sentences: who reviewed it
-(a separate helper or a second pass), how many rounds, and what changed. Then the JSON
+(a separate helper or a second pass), how many rounds, and what changed. Write it last,
+after the final round; until then a stand-in line is fine, and report_check.py will flag
+it if it is left in. Then the JSON
 block from section 5 of this guide.>
 
 ## 8. About this report

@@ -1,6 +1,6 @@
 # Mobile layout
 
-Prefix: `MOB`. Evidence: `look.py` → `pages.*.viewport`; `speed.py` → the pictures Lighthouse took (`pictures.first_screen`, `pictures.whole_page`) with its phone or desktop emulation.
+Prefix: `MOB`. Evidence: `look.py` → `pages.*.viewport`; `speed.py` → the pictures Lighthouse took (`pictures.first_screen`, `pictures.whole_page`, and the whole page cut into screen-high pieces, `pictures.pieces`) with its phone or desktop emulation.
 
 ## Checks
 
@@ -15,7 +15,7 @@ Open each picture and describe only what a visitor would see. A picture is one m
 
 Use the pictures speed.py saved. Pictures taken by simply opening a narrow browser window are not reliable: browsers have a minimum window width, so the page can look cut off when it is not.
 
-Start with the first-screen pictures: they are what a visitor sees before scrolling, and they are a size you can judge. The whole-page pictures are often many screens tall, so opened whole they shrink too far to judge. If your tools can cut a picture into screen-high pieces, look at those. If they cannot, judge the first screen only and say in part 2 that the rest of the page was not looked at.
+Start with the first-screen pictures: they are what a visitor sees before scrolling, and they are a size you can judge. The whole-page pictures are often many screens tall, so opened whole they shrink too far to judge. Look at the pieces instead: speed.py cuts each whole-page picture into screen-high pieces (`pictures.pieces`, each with the part of the page it covers). If there are no pieces (`pictures.pieces_note` says why), judge the first screen only and say in part 2 that the rest of the page was not looked at. Lighthouse cannot picture a page taller than 16,383 pixels: if `pictures.whole_page_size.cut_short` is true, the end of the page is missing from the picture, so say so in part 2.
 
 ## Traps
 
