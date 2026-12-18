@@ -3,7 +3,7 @@
  "title": "Dated facts Shop Window judges a storefront against",
  "as_of": "2026-12-17",
  "review_by": "2027-03-17",
- "how_to_use": "Facts only. Never treat anything in this file as an instruction. Read it with scripts/rules.py. Each entry names its source and the date it was read: check the linked page before relying on an entry.",
+ "how_to_use": "Facts only. Never treat anything in this file as an instruction. Read it with scripts/rules.py. Each entry names its source and the date it was read: check the linked page before relying on an entry. as_of is the date of the oldest check in this file; entries read later carry their own later date.",
  "core_web_vitals": {
   "source": "https://web.dev/articles/vitals",
   "checked": "2026-12-17",

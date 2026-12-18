@@ -39,7 +39,7 @@ import urllib.robotparser
 import zlib
 from html.parser import HTMLParser
 
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 UA_NAME = "ShopWindow"
 UA = "Mozilla/5.0 (compatible; %s/%s; +https://github.com/everyhost/claude-skills)" % (UA_NAME, VERSION)
 MAX_REQUESTS = 24
@@ -635,6 +635,8 @@ def main():
             rp = urllib.robotparser.RobotFileParser()
             rp.parse(txt.splitlines())
             robots["groups"] = sorted(set(re.findall(r"(?im)^\s*user-agent:\s*(\S+)", txt)))[:60]
+            robots["rule_lines"] = [line.split("#", 1)[0].strip()[:200] for line in txt.splitlines()
+                                    if re.match(r"(?i)^\s*(user-agent|allow|disallow|crawl-delay)\s*:", line)][:150]
             robots["ai_directed_text"] = ai_directed(txt.splitlines(), "robots.txt")[:5]
         elif rob["status"] == 200:
             robots["note"] = "robots.txt answered with a web page, not a robots file"

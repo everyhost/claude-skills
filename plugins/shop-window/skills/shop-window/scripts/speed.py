@@ -126,6 +126,17 @@ def field(exp, scope):
     return out
 
 
+def own_protocols(audits, page_url):
+    """How many of the requests to the page's own host used each HTTP version (h2, h3, http/1.1...), from Lighthouse."""
+    host = (urllib.parse.urlsplit(page_url).hostname or "").lower()
+    counts = {}
+    for item in ((audits.get("network-requests") or {}).get("details") or {}).get("items") or []:
+        proto = (item.get("protocol") or "").lower()
+        if proto and (urllib.parse.urlsplit(item.get("url") or "").hostname or "").lower() == host:
+            counts[proto] = counts.get(proto, 0) + 1
+    return counts or None
+
+
 def summarise(lhr, url, form, source):
     a = lhr["audits"]
     num = lambda k: (a.get(k) or {}).get("numericValue")
@@ -152,6 +163,7 @@ def summarise(lhr, url, form, source):
                 "speed_index_ms": num("speed-index"), "server_response_ms": num("server-response-time"),
                 "total_kb": round((num("total-byte-weight") or 0) / 1024), "requests":
                     len(((a.get("network-requests") or {}).get("details") or {}).get("items") or []) or None},
+        "own_protocols": own_protocols(a, lhr.get("finalDisplayedUrl") or lhr.get("finalUrl") or url),
         "viewport_ok": ((a.get("meta-viewport") or a.get("viewport") or {}).get("score") == 1
                         if (a.get("meta-viewport") or a.get("viewport")) else None),
         "emulation": (lhr.get("configSettings") or {}).get("screenEmulation"),

@@ -200,6 +200,27 @@ def strip_www(host):
     return host[4:] if host.startswith("www.") else host
 
 
+def robots_group(look, agent):
+    """The robots.txt lines that apply to a robot: its own group if it has one, otherwise the '*' group."""
+    groups, current, naming = [], None, False
+    for line in (look.get("robots_txt") or {}).get("rule_lines") or []:
+        key, _sep, value = line.partition(":")
+        key = key.strip().lower()
+        if key == "user-agent":
+            if not naming:
+                current = {"agents": [], "lines": []}
+                groups.append(current)
+            current["agents"].append(value.strip().lower())
+            current["lines"].append(line)
+            naming = True
+        elif current is not None:
+            current["lines"].append(line)
+            naming = False
+    chosen = [g for g in groups if agent.lower() in g["agents"]] or [g for g in groups if "*" in g["agents"]]
+    lines = [line for g in chosen for line in g["lines"]]
+    return ("robots.txt says: '%s'" % " / ".join(lines[:10]) + (" ..." if len(lines) > 10 else "")) if lines else ""
+
+
 def rate(value, good, poor):
     if value is None:
         return None
@@ -341,8 +362,11 @@ def assess(look, speed_summaries, today, data_dir=None):
                   "verified, inferred", "medium",
                   "Something else must also happen (a visitor tricked on another site) before it hurts.",
                   "look.py pages.home.headers: no X-Frame-Options and no frame-ancestors in a Content-Security-Policy.",
-                  "Magento sends X-Frame-Options: SAMEORIGIN by default, so its absence suggests something removes it.",
-                  sec["sources"]["X-Frame-Options"], sec["checked"])
+                  "X-Frame-Options, or frame-ancestors in a Content-Security-Policy, tells browsers whether other sites may "
+                  "show the page inside their own.",
+                  sec["sources"]["X-Frame-Options"], sec["checked"],
+                  say="Magento 2 sends X-Frame-Options: SAMEORIGIN by default, so its absence suggests a setting, the server or a "
+                      "proxy removes it. Give that as Inferred, in your own words, and do not cite the header's source for it.")
         leaks = ["%s: %s" % (k, v) for k, v in hh.items() if k in ("server", "x-powered-by") and re.search(r"\d+\.\d+", v)]
         if leaks:
             d.add("HDR-SOFTWARE", "headers", "The shop's answers show its server software versions",
@@ -459,6 +483,18 @@ def assess(look, speed_summaries, today, data_dir=None):
                    "" if status == "verified" else "; this figure is from one test visit"))),
               tbt["source"] if (status == "inferred" and key == "inp_ms") else cwv["source"],
               tbt["checked"] if (status == "inferred" and key == "inp_ms") else cwv["checked"])
+    own = {}
+    for s in measured:
+        for proto, n in (s.get("own_protocols") or {}).items():
+            own[proto] = own.get(proto, 0) + n
+    if own and all(p.startswith("http/1") for p in own):
+        d.add("SPEED-OLD-HTTP", "speed", "Every request to the shop in the test visits used %s" % " or ".join(sorted(p.upper() for p in own)),
+              "verified", "low", "Pages with many files load more slowly over HTTP/1, most of all on phones.",
+              "speed.py own_protocols: %s, across %d test visits." % (", ".join("%s %d" % (p.upper(), n) for p, n in sorted(own.items())),
+                                                                  len(measured)),
+              "HTTP/2 and HTTP/3 let a browser fetch many files at once over one connection; HTTP/1.0 and HTTP/1.1 cannot.",
+              say="Mark it Verified for the test visits and Inferred for real visitors: a CDN or firewall in front of the shop can "
+                  "answer visitors differently. It is the server's setting, so the fix belongs to whoever runs the server.")
     weak_access = sorted({(a["id"], a["title"]) for s in measured for a in s.get("failing_audits", [])
                           if a.get("category") == "accessibility"})
     # ---------------------------------------------------------------- search engines
@@ -478,8 +514,9 @@ def assess(look, speed_summaries, today, data_dir=None):
         d.add("SEO-ROBOTS-BLOCK", "search", "The shop's robots.txt stops Google from reading %s" % (
               "the home page" if gb.get("home") is False else "product pages"),
               "verified", "high", "Google cannot read what robots.txt shuts it out of, so those pages may vanish from search.",
-              "look.py robots_can_fetch.agents.Googlebot: home %s, product %s (%s)." % (gb.get("home"), gb.get("product"),
-                                                                                        (look.get("robots_can_fetch") or {}).get("product_page_used")),
+              ("look.py robots_can_fetch.agents.Googlebot: home %s, product %s (%s). %s" % (
+                  gb.get("home"), gb.get("product"), (look.get("robots_can_fetch") or {}).get("product_page_used"),
+                  robots_group(look, "Googlebot"))).strip(),
               "robots.txt should only keep robots out of pages with no value in search (basket, account, search results).")
     no_title = [PAGE_NAMES.get(k, k) for k, p in got.items() if not p.get("title")]
     titles = [p.get("title") for k, p in got.items() if p.get("title") and k in PAGE_NAMES]
@@ -542,7 +579,8 @@ def assess(look, speed_summaries, today, data_dir=None):
                   else "leaves the %s out of its product details" % " and ".join(lacking)),
                   "verified", "medium",
                   "Without it the shop loses price and stock details in Google's results, and shopping and AI tools read the page less well.",
-                  "look.py pages.product.structured_data: %s." % json.dumps({k: v for k, v in sd.items() if v}, ensure_ascii=False)[:400],
+                  ("look.py pages.product.structured_data: %s." % json.dumps({k: v for k, v in sd.items() if v}, ensure_ascii=False)[:400])
+                  if any(sd.values()) else "look.py pages.product.structured_data: no Product details in JSON-LD or microdata.",
                   rules["product_data"]["say"], rules["product_data"]["source"], rules["product_data"]["checked"])
     elif got.get("home") and not look.get("blocked"):
         d.add("SEO-NO-PRODUCT-PAGE", "search", "No product page could be picked from the home page",
@@ -559,8 +597,10 @@ def assess(look, speed_summaries, today, data_dir=None):
             d.add("AI-SEARCH-BLOCKED", "ai", "The shop asks some AI search tools to keep out, so they cannot read or quote it",
                   "verified", "medium",
                   "Customers asking those assistants about the shop's products will not be shown its pages; this may be a deliberate choice.",
-                  "look.py robots_can_fetch: %s kept out of %s." % (", ".join("%s (%s)" % (a, robots[a]["company"]) for a in shut),
-                                                                  ("the home page or %s" % prod_url) if prod_url else "the home page"),
+                  ("look.py robots_can_fetch: %s kept out of %s. %s" % (
+                      ", ".join("%s (%s)" % (a, robots[a]["company"]) for a in shut),
+                      ("the home page or %s" % prod_url) if prod_url else "the home page",
+                      robots_group(look, shut[0]))).strip(),
                   "Each company names the robot its assistant uses to find and quote pages; robots.txt tells it what it may read.",
                   robots[shut[0]]["source"], rules["ai_crawlers"]["checked"],
                   say="Say which assistants, and that this is the owner's choice to make. Do not say it is wrong if it was meant.")
@@ -625,7 +665,8 @@ def assess(look, speed_summaries, today, data_dir=None):
     # ---------------------------------------------------------------- mobile
     noview = [PAGE_NAMES.get(k, k) for k, p in got.items() if k in PAGE_NAMES and not p.get("viewport")]
     if noview:
-        d.add("MOB-VIEWPORT", "mobile", "Pages are not set up for phone screens",
+        d.add("MOB-VIEWPORT", "mobile", "The %s %s not set up for phone screens" % (
+                  " and the ".join(noview), "is" if len(noview) == 1 else "are"),
               "verified", "high", "Phones show a shrunken desktop page, which loses sales on the devices most visitors use.",
               "look.py viewport is missing on the %s." % ", ".join(noview),
               "A meta viewport tag (width=device-width) on every page.")

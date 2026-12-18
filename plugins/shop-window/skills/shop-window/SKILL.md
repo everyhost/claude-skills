@@ -4,7 +4,7 @@ description: Read-only check of a Magento Open Source, Adobe Commerce or Mage-OS
 license: MIT. Complete terms in LICENSE.txt
 compatibility: Needs Python 3.9 or later and network access to the shop. Speed checks and pictures need Lighthouse with Google Chrome, Chromium or Microsoft Edge, or the person's agreement to use Google's PageSpeed Insights. Works on macOS, Linux and Windows. Checks of a shop's code and server are not part of this skill.
 metadata:
-  version: "1.0.0"
+  version: "1.0.1"
 ---
 
 # Shop Window
