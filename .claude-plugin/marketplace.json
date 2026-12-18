@@ -19,7 +19,7 @@
     {
       "name": "shop-window",
       "source": "./plugins/shop-window",
-      "description": "A read-only check of a Magento shop from its public web address: HTTPS and headers, caching, speed, search engines, AI search, accessibility basics and the phone layout. Red and amber issues first, with evidence for every finding. It never logs in or changes anything."
+      "description": "For Magento shops only. A read-only check of a Magento shop from its public web address: HTTPS and headers, caching, speed, search engines, AI search, accessibility basics and the phone layout. Red and amber issues first, with evidence for every finding. It never logs in or changes anything."
     }
   ]
 }

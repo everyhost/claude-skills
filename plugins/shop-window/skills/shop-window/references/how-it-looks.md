@@ -4,7 +4,7 @@ Shop Window sees a shop the way a visitor's browser does, and no further. This p
 
 ## What is fetched
 
-`scripts/look.py` makes at most 24 requests, at least one second apart, with its own honest name in the user agent (`ShopWindow/1.0.1`, with a link to the project):
+`scripts/look.py` makes at most 24 requests, at least one second apart, with its own honest name in the user agent (`ShopWindow/1.0.2`, with a link to the project):
 
 1. `robots.txt`, first, so that the shop's own rules are known before any other page is picked. look.json keeps its User-agent, Allow, Disallow and Crawl-delay lines (`robots_txt.rule_lines`), so a finding can quote the exact rule.
 2. The home page, twice. The second visit shows whether the page cache answers.

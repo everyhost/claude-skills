@@ -14,7 +14,7 @@ There is more about these skills at [everyhost.co.uk/claude-skills](https://ever
 |---|---|
 | [site-refine](plugins/site-refine/skills/site-refine/SKILL.md) | Refines the design, layout, images and wording of a website that is already live, without a rebuild, while protecting the pages that rank. It never deploys. |
 | [store-doctor](plugins/store-doctor/skills/store-doctor/SKILL.md) | A read-only check-up of a Magento Open Source, Adobe Commerce or Mage-OS shop's code. The serious issues come first, marked red or amber, with evidence for each. It never changes anything. |
-| [shop-window](plugins/shop-window/skills/shop-window/SKILL.md) | A read-only check of a Magento shop from its public web address, the way a visitor's browser sees it: HTTPS, caching, speed, search engines, AI search, accessibility basics and the phone layout. Red and amber issues first, with evidence for each. It never logs in or changes anything. |
+| [shop-window](plugins/shop-window/skills/shop-window/SKILL.md) | For Magento shops only. A read-only check of the shop from its public web address, the way a visitor's browser sees it: HTTPS, caching, speed, search engines, AI search, accessibility basics and the phone layout. Red and amber issues first, with evidence for each. It never logs in or changes anything. |
 
 ## Install
 
