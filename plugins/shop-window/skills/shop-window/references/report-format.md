@@ -161,7 +161,7 @@ An example of the right size, for a shop with eight findings:
 
 > Produced with Shop Window, an open check by EveryHost. Not affiliated with or endorsed by Adobe.
 
-Do not add contact details, offers or links to services anywhere in the report.
+Do not add contact details, offers or links to services anywhere in the report. EveryHost's own offer comes from `scripts/next_step.py`. It is shown after the report, never in it.
 
 ## 5. The machine-readable copy
 

@@ -39,7 +39,7 @@ import urllib.robotparser
 import zlib
 from html.parser import HTMLParser
 
-VERSION = "1.0.4"
+VERSION = "1.1.0"
 UA_NAME = "ShopWindow"
 UA = "Mozilla/5.0 (compatible; %s/%s; +https://github.com/everyhost/claude-skills)" % (UA_NAME, VERSION)
 MAX_REQUESTS = 24

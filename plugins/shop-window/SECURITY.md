@@ -2,7 +2,7 @@
 
 ## What the skill fetches
 
-Only a shop's public pages, the way a visitor's browser would. `scripts/look.py` makes at most 24 requests, at least one second apart, under its own name (`ShopWindow/1.0.4` in the user agent):
+Only a shop's public pages, the way a visitor's browser would. `scripts/look.py` makes at most 24 requests, at least one second apart, under its own name (`ShopWindow/1.1.0` in the user agent):
 
 - `robots.txt`, the home page, one category page and one product page (each twice, to see whether the page cache answers), and up to three more pages the person names
 - the plain http address, once, without following it
@@ -26,6 +26,7 @@ The full list, and why, is in `skills/shop-window/references/how-it-looks.md`.
 - **The shop:** look.py's requests and Lighthouse's page loads above, nothing more.
 - **Google PageSpeed Insights:** only if Lighthouse is not installed and the person agrees. It sends the public address of the page being measured.
 - **Your AI provider:** what Claude reads, as in any Claude Code session. That is the shop's public pages and the scripts' output.
+- **EveryHost:** nothing. The EveryHost part after the report (`scripts/next_step.py`) is printed from a price list inside the skill, and nothing you say about the shop's host or size leaves the conversation.
 
 ## What it writes on your computer
 

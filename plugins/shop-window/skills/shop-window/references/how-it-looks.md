@@ -4,7 +4,7 @@ Shop Window sees a shop the way a visitor's browser does, and no further. This p
 
 ## What is fetched
 
-`scripts/look.py` makes at most 24 requests, at least one second apart, with its own honest name in the user agent (`ShopWindow/1.0.4`, with a link to the project):
+`scripts/look.py` makes at most 24 requests, at least one second apart, with its own honest name in the user agent (`ShopWindow/1.1.0`, with a link to the project):
 
 1. `robots.txt`, first, so that the shop's own rules are known before any other page is picked. look.json keeps its User-agent, Allow, Disallow and Crawl-delay lines (`robots_txt.rule_lines`), so a finding can quote the exact rule.
 2. The home page, twice. The second visit shows whether the page cache answers. The home page is also where Magento is confirmed first: if it shows another platform's signs (Shopify, WooCommerce, BigCommerce, PrestaShop, Wix, Squarespace) and none of Magento's, look.py also opens the first page in the shop's menu, because a separate front page (a WordPress site, say) can sit in front of a Magento shop. If that page shows no Magento either, look.py stops there and asks for nothing else.

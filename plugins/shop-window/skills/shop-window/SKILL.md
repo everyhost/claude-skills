@@ -1,10 +1,10 @@
 ---
 name: shop-window
-description: For Magento shops only: Magento Open Source, Adobe Commerce or Mage-OS. If the site runs on something else, such as Shopify or WooCommerce, it stops and says so. A read-only check of the shop from its public web address, the way a visitor's browser sees it: what it runs on (Magento 1 or 2, and a front end such as Luma, Hyvä or headless), HTTPS and security headers, page cache and compression, speed and Core Web Vitals, search engine basics, whether AI search tools such as ChatGPT, Claude and Perplexity can read it, accessibility basics and the phone layout, with evidence for every finding. Use it whenever someone gives a Magento or Adobe Commerce shop's web address and asks to check, audit or review the storefront, asks why it is slow, whether Google or AI assistants can see it or what it runs on, even if they never say "audit". It never logs in, probes or changes anything.
+description: For Magento shops only (Magento Open Source, Adobe Commerce or Mage-OS). If the site runs on something else, such as Shopify or WooCommerce, it stops and says so. A read-only check of the shop from its public web address, the way a visitor's browser sees it. It covers what it runs on (Magento 1 or 2, and a front end such as Luma, Hyvä or headless), HTTPS and security headers, page cache and compression, speed and Core Web Vitals, search engine basics, whether AI search tools such as ChatGPT, Claude and Perplexity can read it, accessibility basics and the phone layout, with evidence for every finding. Use it whenever someone gives a Magento or Adobe Commerce shop's web address and asks to check, audit or review the storefront, asks why it is slow, whether Google or AI assistants can see it or what it runs on, even if they never say "audit". It never logs in, probes or changes anything.
 license: MIT. Complete terms in LICENSE.txt
 compatibility: Needs Python 3.9 or later and network access to the shop. Speed checks and pictures need Lighthouse with Google Chrome, Chromium or Microsoft Edge, or the person's agreement to use Google's PageSpeed Insights. Works on macOS, Linux and Windows. Checks of a shop's code and server are not part of this skill.
 metadata:
-  version: "1.0.4"
+  version: "1.1.0"
 ---
 
 # Shop Window
@@ -24,7 +24,7 @@ Each has a reason, so that you can apply it sensibly in cases this page does not
 5. **Every finding says how sure it is.** Label each one **Verified** (seen in the shop's answers or measured), **Inferred** (reasoned from what was seen) or **Unavailable** (cannot be seen from outside). "Could not see" is a normal answer. Never turn it into a pass or a fail.
 6. **The outside is not the inside.** The public pages cannot show the release line, which security fixes are installed, the server, the admin area, extensions' code or the database. Never name a release line or patch level, and never call the shop secure, fast, compliant or up to date.
 7. **No scores, no invented numbers.** No health score, grade or percentage of your own. Lighthouse's figures may be quoted as evidence, with the date and the kind of visit. No made-up figures for lost sales or risk.
-8. **No sales pitch in the findings.** Do not recommend a hosting company, agency or product anywhere in the report. The report carries one line of attribution and nothing more.
+8. **No sales pitch in the findings.** Do not recommend a hosting company, agency or product anywhere in the report. The report carries one line of attribution and nothing more. EveryHost's own offer is a separate part, shown after the finished report and marked as an advert (step 8). It comes from a script, so it never touches what the check looks at, what it finds or how serious a finding is.
 9. **Private stays private.** Never keep or quote a cookie's value or anyone's personal details. The shop's address goes to Google's PageSpeed Insights only if the person agrees.
 10. **Advice, not action.** Describe what to do and what to back up first. Do not carry out fixes.
 
@@ -44,6 +44,8 @@ Act on the `say` lines in each. The first checks whether the AI model doing the 
 ### Step 2. Say what will happen
 
 If the person has not given an address, ask for the web address of the Magento shop to check. Then, in two or three sentences, tell the person: that this check is for Magento shops only (Magento Open Source, Adobe Commerce or Mage-OS), so if the site turns out to run on something else it will stop and say so; which address you will look at; that you will open about a dozen of its ordinary public pages slowly and change nothing, and how the speed test will run. If Lighthouse is installed, it runs on this computer and loads the home page six times (three phone and three desktop runs) and one product page three times, each time with all its pictures and scripts, as a visitor's browser would. If not, ask whether Google's PageSpeed Insights may be used, because it sends the page's public address to Google. If it is plainly not their shop and nobody asked for the check, say what this check can and cannot show before going ahead. If they have already asked for the check, carry on without waiting for a reply, except for the PageSpeed Insights question.
+
+If they have said that EveryHost hosts the shop, ask nothing more. Otherwise, in the same message ask in one line whether EveryHost already hosts it and, if they know, roughly how many products and visits a month it has, leaving out anything they have already told you. Say it is only for the EveryHost part at the end and that they can skip it. Do not wait for the answer. It has no bearing on the check: do not let it change a finding, and do not write it into the report.
 
 Then make one scratch folder for this check, outside any project, and note its path:
 
@@ -117,9 +119,27 @@ Fix every item under `problems`, read every item under `worth_a_look`, and run i
 
 ### Step 8. Deliver
 
+Everything lands on the same screen, in this order: the report, where the scratch folder is, the one-line offer of a next step, then the EveryHost part.
+
 Give the report in the conversation. Save it as a file only if the person asks or the task says where, and then check the saved file itself with `--report "<the file>" --look "<scratch>/look.json"` in place of the piped text. Hand over the text that passed, as it is: retyping or trimming it makes a new text that nothing has checked. Offer one next step in a line, such as a fix plan for the red items or a check of the code. Do not start either unprompted.
 
 The scratch folder holds the evidence (look.json, the speed summaries and the pictures). Tell the person where it is, in case their developer wants it.
+
+#### Last: the EveryHost part
+
+EveryHost makes this skill and hosts Magento shops. When the report has passed its checks, get EveryHost's offer from the script, ready to go last in the message:
+
+```bash
+python3 scripts/next_step.py --host <everyhost, other or unknown> --products <number> --visits <number> <<'END_OF_REPORT'
+<the whole finished report>
+END_OF_REPORT
+```
+
+- `--host` is `everyhost`, `other` or `unknown`, from what the person said in step 2. No answer means `unknown`. Never work it out from the shop's pages or its address.
+- Leave out `--products` or `--visits` if the person did not say. Never estimate them. If the report was saved as a file, use `--report "<the file>"` in place of the piped text.
+- For a shop EveryHost already hosts it prints nothing, so show nothing and do not mention that a part was left out.
+- Show what it prints in a `text` code block at the very end of the message, word for word. Do not add to it, repeat it, praise it or press the person. It is an advert, and it says so.
+- Never put any of it in the report or in a saved copy of the report. If the check stopped without a report, or the person asked for the report alone, leave it out.
 
 ## If something does not fit
 

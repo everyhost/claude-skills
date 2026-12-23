@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "as_of": "2026-12-23",
+  "review_by": "2027-01-31",
+  "how_to_use": "Read only by scripts/next_step.py, for the EveryHost part that follows a finished report. Never use it for a finding. After review_by the script leaves the prices out and gives the links alone.",
+  "sources": {
+    "plans": {
+      "url": "https://everyhost.co.uk/plans-prices",
+      "retrieved": "2026-12-23",
+      "evidence": "Plan names, sizes, monthly prices without VAT, the Fully Managed upgrade, Varnish on every plan, what a free like-for-like move covers (Magento 1 and SSL included) and how a move is done."
+    }
+  },
+  "plans_page": "https://everyhost.co.uk/plans-prices",
+  "calculator_page": "https://everyhost.co.uk/magento-server-calculator",
+  "contact_page": "https://everyhost.co.uk/contact-us",
+  "phone": "0333 577 6191",
+  "from_price": 119,
+  "fully_managed_price": 269,
+  "plans": [
+    {"id": "vps-growth", "name": "VPS Growth", "price": 119, "size": "8 vCPU, 16 GB RAM, 160 GB NVMe", "sources": ["plans"]},
+    {"id": "dedicated-ds1", "name": "Dedicated DS1", "price": 249, "size": "8 cores / 16 threads, 64 GB RAM, 2 x 480 GB NVMe (RAID1)", "sources": ["plans"]},
+    {"id": "dedicated-ds2", "name": "Dedicated DS2", "price": 399, "size": "12 cores / 24 threads, 128 GB RAM, 2 x 1 TB NVMe (RAID1)", "sources": ["plans"]},
+    {"id": "dedicated-ds3", "name": "Dedicated DS3", "price": 549, "size": "16 cores / 32 threads, 192 GB RAM, 2 x 4 TB NVMe (RAID1)", "sources": ["plans"]}
+  ],
+  "what_a_move_changes": [
+    {
+      "findings": ["CACHE-SLOW", "CACHE-NO-COMPRESSION", "CACHE-STATIC", "SPEED-OLD-HTTP"],
+      "tag": "WE CAN HELP",
+      "words": "Page cache and server set-up: Varnish page caching comes with every plan, on a server set up for Magento."
+    },
+    {
+      "findings": ["TLS-NOT-HTTPS", "TLS-CERT-INVALID", "TLS-CERT-EXPIRY", "TLS-HTTP-OPEN"],
+      "tag": "WE CAN HELP",
+      "words": "Certificate and secure address: setting these up is part of the move."
+    },
+    {
+      "findings": ["SPEED-LCP"],
+      "tag": "MAY HELP",
+      "words": "Slow pages: a faster server helps a page start sooner. Heavy pictures, scripts and the theme need a developer."
+    },
+    {
+      "findings": ["REC-MAGENTO1"],
+      "tag": "WE CAN QUOTE",
+      "words": "Magento 1: we can host the shop as it is. Upgrading it to Magento 2 is a separate job."
+    }
+  ],
+  "everything_else": {
+    "tag": "NOT FIXED",
+    "words": "The shop's own theme, content and settings: these need a developer, whoever hosts the shop."
+  }
+}

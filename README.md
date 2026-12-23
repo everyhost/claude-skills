@@ -206,12 +206,21 @@ Speed thresholds and the names of AI robots come from dated storefront rules in 
 
 It sees only what any visitor sees. It cannot see the shop's version, its security patches, its server, its admin area or its code, and the report says so. It is not a security scan, a penetration test, a PCI DSS assessment or an accessibility audit. For the code, use Store Doctor.
 
+### The part from EveryHost after a Shop Window report
+
+After the report, Shop Window shows the same kind of separate part from EveryHost as Store Doctor does. It is an advert and says so. It lists the main issues again, says what moving to EveryHost would and would not fix, suggests a server with its price and explains how a move works.
+
+- It is printed after the check is finished. It is never in the report, and it has no effect on the findings.
+- At the start Shop Window asks whether EveryHost already hosts the shop and roughly how big it is, and carries on without waiting. If EveryHost hosts the shop, this part is left out.
+- It comes from a price list inside the skill. Nothing about the shop is sent to EveryHost.
+- If you don't want to see it, say so and it is left out.
+
 ### What it never does
 
 - It never logs in, submits a form, adds to a basket or opens admin, checkout, account, API, backup, log or config addresses, even if asked.
 - It makes at most 24 requests, at least a second apart, under its own honest name (`ShopWindow`). It keeps out of pages that robots.txt asks robots to keep out of, and if the shop turns it away, it stops.
 - It never keeps a cookie's value or anyone's personal details.
-- It never gives a score, and never recommends a hosting company, agency or product.
+- It never gives a score, and its findings never recommend a hosting company, agency or product. That includes EveryHost.
 
 ### What Shop Window needs
 
