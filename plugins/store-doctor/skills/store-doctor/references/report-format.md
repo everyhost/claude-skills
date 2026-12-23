@@ -152,7 +152,7 @@ An example of the right size, for a shop with nine findings:
 
 > Produced with Store Doctor, an open check by EveryHost. Not affiliated with or endorsed by Adobe.
 
-Do not add contact details, offers or links to services anywhere in the report.
+Do not add contact details, offers or links to services anywhere in the report. EveryHost's own offer comes from `scripts/next_step.py`. It is shown after the report, never in it.
 
 **The branded copies.** `pdf/make_pdf.py` turns the checked text into an HTML page and a PDF. It puts the Store Doctor and EveryHost logos on the first page, a line saying the findings are not an audit or a certificate from EveryHost, a footer with EveryHost's website on every page, and a closing line with a link to the website. That is the publisher's name on its own tool. It sits around the report and never changes a word of it, so the rule above still applies to everything you write: the report text names no services and carries no links to them.
 

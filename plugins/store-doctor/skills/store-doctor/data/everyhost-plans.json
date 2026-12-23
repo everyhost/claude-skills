@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "as_of": "2026-12-23",
+  "review_by": "2027-01-31",
+  "how_to_use": "Read only by scripts/next_step.py, for the EveryHost part that follows a finished report. Never use it for a finding. After review_by the script leaves the prices out and gives the links alone.",
+  "sources": {
+    "plans": {
+      "url": "https://everyhost.co.uk/plans-prices",
+      "retrieved": "2026-12-23",
+      "evidence": "Plan names, sizes, monthly prices without VAT, the Fully Managed upgrade, what a free like-for-like move covers and how a move is done."
+    }
+  },
+  "plans_page": "https://everyhost.co.uk/plans-prices",
+  "calculator_page": "https://everyhost.co.uk/magento-server-calculator",
+  "contact_page": "https://everyhost.co.uk/contact-us",
+  "phone": "0333 577 6191",
+  "from_price": 119,
+  "fully_managed_price": 269,
+  "plans": [
+    {"id": "vps-growth", "name": "VPS Growth", "price": 119, "size": "8 vCPU, 16 GB RAM, 160 GB NVMe", "sources": ["plans"]},
+    {"id": "dedicated-ds1", "name": "Dedicated DS1", "price": 249, "size": "8 cores / 16 threads, 64 GB RAM, 2 x 480 GB NVMe (RAID1)", "sources": ["plans"]},
+    {"id": "dedicated-ds2", "name": "Dedicated DS2", "price": 399, "size": "12 cores / 24 threads, 128 GB RAM, 2 x 1 TB NVMe (RAID1)", "sources": ["plans"]},
+    {"id": "dedicated-ds3", "name": "Dedicated DS3", "price": 549, "size": "16 cores / 32 threads, 192 GB RAM, 2 x 4 TB NVMe (RAID1)", "sources": ["plans"]}
+  ],
+  "what_a_move_changes": [
+    {
+      "findings": ["SEC-KNOWN-FIX-MISSING", "SEC-LIVE-STATE-UNKNOWN", "SEC-PATCH-FILES-UNCONFIRMED", "SEC-AFTER-PATCHING"],
+      "tag": "WE CAN HELP",
+      "words": "Security patches: our Fully Managed upgrade puts them on{fully_managed}.",
+      "words_if_unsupported": "Security patches: our Fully Managed upgrade puts them on{fully_managed}, but only once the shop is on a version that still gets them."
+    },
+    {
+      "findings": ["UPG-SOFTWARE-GAP", "UPG-SAFETY-NET", "VER-PHP-ASKED"],
+      "tag": "WE CAN HELP",
+      "words": "Server software, backups and a test copy: backups and staging come with every plan. Newer server software is quoted."
+    },
+    {
+      "findings": ["VER-SUPPORT", "VER-BEHIND", "VER-PRERELEASE", "SEC-CANNOT-APPLY-YET", "UPG"],
+      "tag": "WE CAN QUOTE",
+      "words": "Old version: a move does not upgrade the shop. We can do that as a separate job."
+    }
+  ],
+  "everything_else": {
+    "tag": "NOT FIXED",
+    "words": "The shop's own code, add-ons and settings: these need a developer, whoever hosts the shop."
+  }
+}

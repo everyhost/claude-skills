@@ -15,7 +15,7 @@ The allow-list is at the top of `skills/store-doctor/scripts/project_facts.py`.
 ## What it never does
 
 - No writes, anywhere in the project. The PDF helper (`pdf/make_pdf.py`) writes only the HTML and PDF copies of a checked report, to a folder you name, and refuses a folder inside the project.
-- No network calls from the helper scripts.
+- No network calls from the helper scripts. The EveryHost part after the report (`scripts/next_step.py`) is printed from a price list inside the skill. Nothing about the shop is sent to EveryHost, and nothing you say about its host or size leaves the conversation.
 - No running of the project's own code. The fact-gathering scripts may start one outside program, `git ls-files`, which reads, and `--no-git` switches that off. The PDF helper starts a Chrome-family browser that is already installed, with a new empty profile, to print the report page; the page loads nothing from outside.
 - No printing of values from `env.php`. `auth.json` is never opened.
 

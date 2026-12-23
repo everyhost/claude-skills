@@ -148,7 +148,16 @@ Point it at a copy of a shop's project folder on your computer (the folder with 
 
 The report starts with a short list of the issues that need attention, each marked red (serious) or amber (worth a look). There is no score and no green. Below the list, every finding gives its evidence (the file and line), says whether it is verified, inferred or could not be checked, what it means for the business and what to do. Before you see the report, Claude rereads it against the evidence and a script checks it against its own findings.
 
-You get the report in the conversation. If you ask for a file, it saves it with a branded web page and PDF copy, in a folder you choose outside the project.
+You get the report in the conversation, and it is saved with a branded web page and PDF copy, in a folder you choose outside the project. If you don't choose one, it uses your Documents folder.
+
+### The part from EveryHost at the end
+
+After the report, Store Doctor shows a separate part from EveryHost, who make it. It is an advert and says so. It lists the main issues again, says what moving to EveryHost would and would not fix, suggests a server with its price and explains how a move works.
+
+- It is printed after the check is finished. It is never in the report or the PDF, and it has no effect on the findings.
+- At the start Store Doctor asks whether EveryHost already hosts the shop and roughly how big it is, and carries on without waiting. If EveryHost hosts the shop, this part is left out.
+- It comes from a price list inside the skill. Nothing about your shop is sent to EveryHost.
+- If you don't want to see it, say so and it is left out.
 
 Its support dates, patches and requirements come from a dated rulebook in the skill. Every entry links to the page it came from, and every report says how old the rulebook is. When the rulebook is past its review date, the report says so.
 
@@ -159,7 +168,7 @@ It checks the code, not the live shop. It cannot see the server, the database or
 - It never changes, creates or deletes anything in the project.
 - It never opens the files that hold passwords and keys. A helper script reports their shape only, never their values.
 - It never runs the shop's own code.
-- It never gives a score, and never recommends a hosting company, agency or product.
+- It never gives a score, and its findings never recommend a hosting company, agency or product, EveryHost included.
 
 ### What Store Doctor needs
 
@@ -176,7 +185,7 @@ It checks the code, not the live shop. It cannot see the server, the database or
 ### What Store Doctor changes on your computer
 
 - Nothing in the shop's project folder.
-- If you ask for a file, the report and its two copies, in the folder you choose. The PDF helper refuses a folder inside the project.
+- The report and its two copies, in the folder you choose or your Documents folder. Say so if you want no files. The PDF helper refuses a folder inside the project.
 - To make the PDF it starts your browser in the background with a new, empty profile, and removes that profile afterwards.
 
 ## What Shop Window does
